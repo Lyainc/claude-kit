@@ -61,6 +61,8 @@ claude plugin install thinking-tools@Lyainc-claude-kit
 claude plugin install obsidian-vault-manager@Lyainc-claude-kit
 ```
 
+> 일반 Markdown·Bases·Canvas 문법은 공식 Obsidian 플러그인(`claude plugin install obsidian@obsidian-skills`)을 선택적으로 함께 쓰세요. vault 정책은 이 플러그인이 맡아요.
+
 ### vault-bridge — 프로젝트 ↔ vault 브릿지
 
 외부 코드 프로젝트에서 vault에 참고자료를 넣고, 검색하고, 변경사항을 git에 커밋해요. haiku 기반 읽기 전용 검색 에이전트 + 저장/컴파일/링크/커밋 슬래시 커맨드 + 결정형 훅(턴당 LLM 비용 0). 도메인 지식 컴파일(`/wiki`)도 #645부터 여기서 배포해요 — 레이어 판정이 바뀐 게 아니라(여전히 ④ 지식베이스 작업) 어느 플러그인이 싣느냐만 옮긴 거예요. vault 큐레이션(감사·뷰)은 계속 obsidian-vault-manager가 담당해요.

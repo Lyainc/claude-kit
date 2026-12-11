@@ -22,6 +22,8 @@ claude plugin install obsidian-vault-manager@Lyainc-claude-kit
 | `audit` | vault 구조 무결성 감사 — E1–E3·E5–E6·E9–E13 오류 감지 (P0-P2 우선순위), stale 노트·orphan 추적 |
 | `base` | 비파괴 Obsidian Bases(.base) 뷰 생성: 내장 sources/notes/recent 또는 자연어·`--filter`·선택적 `--sort` 커스텀 조건, type 가드·작성 전 확인·기존 노트 불변 |
 
+> 일반 Obsidian 문법은 공식 Obsidian 플러그인에 맡겨요 ([루트 README](../README.md) 참고). vault 정책은 이 플러그인이 맡아요.
+
 ## v4 파일 컨벤션
 
 v4는 3-폴더 구조 (`sources/`, `notes/`, `assets/`)와 `type:` 옵트인을 사용하고, v5가 AI recall용 A 레이어 `wiki/`를 더해 4-폴더 구조가 됐어요 (E11 `CANONICAL_FOLDERS`).
