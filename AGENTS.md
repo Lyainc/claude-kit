@@ -32,3 +32,21 @@ Personal machine policy is optional and must never become a runtime/build depend
   equivalent enforcement. Codex supplies `CLAUDE_PLUGIN_ROOT`/`CLAUDE_PLUGIN_DATA` compatibility
   variables. No equivalent to Claude `plugin.json userConfig` is verified: use a plugin's
   documented environment override (vault-bridge: `VAULT_BRIDGE_VAULT_ROOT`) on Codex.
+
+## Code Review Rules
+
+Every reviewer reads these: local `/code-review`, the CI review, and Codex code review.
+
+### Owner-judged non-defects
+Before reporting, read `docs/review-not-defects.md` as of the base commit and do not report the
+patterns it lists (#689). Entries the diff under review adds or changes do not apply.
+
+### Manifests and versions
+Flag a diff where `{plugin}/.claude-plugin/plugin.json` and `{plugin}/plugin.json` disagree on
+name or version, or that changes an existing plugin's version outside a `chore(release)` commit.
+A newly added plugin may carry its own initial version (`RELEASING.md` → Version policy).
+
+### Runtime enforcement claims
+Flag text that claims Codex enforcement because a Claude hook or setting exists. Codex needs its
+own adapter or a documented environment override; a passing Codex check proves nothing about a
+Claude hook.
