@@ -279,7 +279,7 @@ Detail lives in `../reference/foo.md`. (No Read/Bash to act on it — inert pros
 name: x
 tools: Read
 ---
-Run the availability gate from `obsidian-vault-manager/reference/obsidian-cli.md`.
+Apply the rules in `obsidian-vault-manager/reference/vault-audit-rules.md`.
 """
     agent_doc_and_vault_paths = """\
 ---

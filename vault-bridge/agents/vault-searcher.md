@@ -150,7 +150,7 @@ on-demand reference doc, so 2b/2c may not drift from the sections they point at.
      - [the A-layer wiki is repo-transcending domain knowledge — recall must reach it even when `.vault-link` scopes search to a project subtree; never let scoping hide `wiki/`]
    - No pointer or resolution failed → order `{vault_root}/wiki/`, `{vault_root}/notes/`, `{vault_root}/sources/` by the Question-Type Routing tier: 정의/사실 checks `wiki/` first with `notes/`+`sources/` as fallback; 경위/이력 checks `notes/`+`sources/` first with `wiki/` as fallback; 분류 불가 keeps the existing order (`wiki/` + `notes/` primary, `sources/` secondary).
 2. Search adaptively within `search_root` for the domain (there is no MOC directory):
-   - Optional Obsidian CLI path: run the availability gate from `obsidian-vault-manager/reference/obsidian-cli.md` (detect `$OBSIDIAN_TO` from `timeout`/`gtimeout`/none, then probe `obsidian help`). When ready, run `${OBSIDIAN_TO:+$OBSIDIAN_TO 10} obsidian search query="{domain}" limit=20`. If `.vault-link` narrowed `search_root` to a project subdirectory, pass `path="{vault_path}"` so the CLI search is scoped to the bound subtree, then run a second pass over `{vault_root}/wiki/` (CLI `path=wiki`; the mdfind/grep fallback below already covers `wiki/` via the `search_root` set in step 1) so wiki pages are never excluded by scoping.
+   - Optional Obsidian CLI path: follow `${CLAUDE_PLUGIN_ROOT}/reference/obsidian-cli.md` and run: `(cd "{vault_root}" && ${OBSIDIAN_TO:+$OBSIDIAN_TO 10} obsidian search query="{domain}" limit=20 format=json)`. If `.vault-link` narrowed `search_root` to a project subdirectory, add `path="{vault_path}"` so the CLI search is scoped to the bound subtree, then run a second pass over `{vault_root}/wiki/` (CLI `path=wiki`; the mdfind/grep fallback below already covers `wiki/` via the `search_root` set in step 1) so wiki pages are never excluded by scoping.
    - If CLI is unavailable/fails/times out, search adaptively within `search_root`:
      - macOS (`uname -s` = `Darwin`): `mdfind -onlyin {search_root} "{domain}"` (결과 없으면 grep fallback)
      - Other / fallback: `grep -rl "{domain}" {search_root} --include="*.md"`
@@ -184,7 +184,7 @@ Search the entire vault by keyword and load note contents.
    - `candidates` ≥ 1 → skip step 2, use directly. `candidate_count: 0` (exit 0) → fall
      through to step 2.
 2. Search (exclude `.claude/`, `assets/`):
-   - Optional Obsidian CLI path: run the same availability gate as Mode 2. When ready, run `${OBSIDIAN_TO:+$OBSIDIAN_TO 10} obsidian search query="{keyword}" limit=20` and use the returned vault-relative paths as candidates.
+   - Optional Obsidian CLI path: follow the same reference as Mode 2 and run `(cd "{vault_root}" && ${OBSIDIAN_TO:+$OBSIDIAN_TO 10} obsidian search query="{keyword}" limit=20 format=json)` and use the returned vault-relative paths as candidates.
    - If the CLI path is unavailable, fails, times out, or returns no useful candidates, fall back:
      - macOS: `mdfind -onlyin {vault_root} "{keyword}"` (결과 없으면 grep fallback)
      - Other / fallback: `grep -rl "{keyword}" {vault_root} --include="*.md"`
