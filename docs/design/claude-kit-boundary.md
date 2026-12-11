@@ -49,7 +49,7 @@ claude-kit은 ①②③④를 leaf로 소유하고, ⑤ 실행은 호스트 네�
 > 라우팅("다른 레포에서도 참인가")도 레포 개념이 있어야 성립해서, 프로젝트 존재를 **알아야 하는**
 > 쪽이에요. 이 레포는 이미 같은 구분을 써요(CLAUDE.md의 feedback-loop = "외부 배포지만 ⑤ 계열,
 > **배포단위≠레이어**"). 이관 자산은 쓰기 경로만(`skills/wiki/`·`manifest-wiki-match.py`·
-> `reference/obsidian-format.md`), 읽기·감사(audit E12)는 OVM 잔류 — 감사는 저자를 안 따지거든요.
+> `reference/obsidian-format.md` — 이후 제거, 공식 obsidian-markdown 스킬로 대체), 읽기·감사(audit E12)는 OVM 잔류 — 감사는 저자를 안 따지거든요.
 > 실측: `/wiki` 호출이 claude-kit 24 · PhototicketMaker 10 · **`~/vault` 0회**, provenance가 vault
 > 세션인 wiki 페이지 0개. 그리고 OVM **단독 설치는 0곳**이라 §3 독립설치성은 안 깨져요 — 오히려
 > `wiki/SKILL.md`가 vault-bridge 소유 manifest를 읽던 크로스 의존이 2건에서 1건으로 줄어요.

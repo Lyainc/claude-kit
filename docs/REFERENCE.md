@@ -50,7 +50,7 @@ claude-kit/                              # marketplace repo (Lyainc-claude-kit)
 │   ├── agents/                          # vault-searcher (haiku, 3 modes, read-only)
 │   ├── skills/                          # 5개 스킬 (vault-save, vault-link, vault-manifest-refresh, vault-commit, wiki)
 │   ├── hooks/                           # 2개 hook handler (session-start-manifest, pre-write-guard)
-│   ├── reference/                       # manifest-recall.md, vault-searcher-examples.md, wiki-staleness.md, obsidian-format.md, obsidian-cli.md
+│   ├── reference/                       # manifest-recall.md, vault-searcher-examples.md, wiki-staleness.md, obsidian-cli.md
 │   └── scripts/                         # generate-manifest.py, manifest-wiki-match.py + test/
 ├── feedback-loop/                       # plugin: feedback-loop (⑤ 자기개선, 외부 배포 — #217)
 │   ├── .claude-plugin/plugin.json       # hooks 키: 8 event-type 등록 (opt-in telemetry)
