@@ -51,7 +51,7 @@ if [ ! -f "$GENERATOR" ]; then
 fi
 
 # Detect a usable timeout binary (macOS has neither `timeout` by default —
-# see obsidian-vault-manager/reference/obsidian-cli.md). Run unwrapped if absent
+# see vault-bridge/reference/obsidian-cli.md). Run unwrapped if absent
 # rather than silently no-op: a bare `timeout 10 ...` on such a host is a
 # "command not found" that >/dev/null 2>&1 below swallows completely (#484).
 if command -v timeout >/dev/null 2>&1; then
