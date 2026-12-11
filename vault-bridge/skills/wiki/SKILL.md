@@ -15,7 +15,7 @@ Compile the domain knowledge in `$ARGUMENTS` into a page under `~/vault/wiki/`. 
 
 **This is a gated, explicit compile action — never always-on.** Run inline in the main context — do NOT fork to a subagent (`pre-write-guard.sh` denies subagent vault writes per the Write Role Contract).
 
-Follow `../../reference/obsidian-format.md` for body/frontmatter; prefer wikilinks.
+This skill owns wiki page frontmatter and placement. Quote wikilinks inside YAML properties (`source: "[[Note]]"`) and keep properties flat (Bases filters and audit E13 read them); other Markdown syntax follows the official obsidian-markdown skill when installed.
 
 Pipeline: SYNTHESIZE → U7 ROUTE → DEDUP → PLAN → WRITE. Do not collapse phases; route and dedup run BEFORE any write.
 
