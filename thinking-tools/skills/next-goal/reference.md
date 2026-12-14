@@ -245,6 +245,20 @@ as evidence for that check only; do not require the main context to redo it. Thi
 this skill authors: a caller-mandated check stays verbatim (§Abbreviation), and an unbounded one is
 reported as an unresolved fact, not rewritten (#954).
 
+**Stop states are alternative exits (binding, #957).** `/goal` is a Stop hook whose small
+evaluator model reads only the condition and the transcript and answers not met, met or
+impossible. A trailing instruction such as “미충족이면 미완료이고 12턴에서 중단한다” is not an
+exit: the evaluator keeps answering not met, and the worker re-reports the same stop until
+Claude Code's no-tool-call safeguard fires (observed: 26 of 58 rejections across 17 sessions
+were tool-free repeats). Write every legitimate stop as an `or` branch that ends the condition:
+(a) all required checks and the applicable review pass; or (b) the turn cap or review-round cap
+is reached; or (c) only an owner approval or a user-only action remains; or (d) the premise is
+already resolved (the fix is already on the base); or (e) the user later explicitly redirects or
+cancels the objective — a status question or added detail is not a redirect. Branches (b)–(e)
+end the condition by reporting unmet items, the reason and the resume point, and never claim the
+work complete: ending the condition and completing the work are different statements. Add that
+the same stop state is not reported again without a new tool call.
+
 ## Source safety
 
 Apply this whether the condition is full or abbreviated. A source pin is provenance, never
@@ -304,7 +318,7 @@ Compact shape (placeholders are illustrative, not executable):
 “<Seed path>@<full SHA>의 <selected ids>를 충족한다. <compact source gate>. <all required checks and
 result semantics>; <리뷰가 필요할 때만: <base> 대비 독립 요구사항 리뷰 1회, 실질 지적은 수정하거나 미해결로 보고(최대 <cap>회, 인프라 실패 포함·우회 재시도 금지)>.
 <protection/Git limits and unresolved facts>. Seed는 명세로 유지하고 진행 기록을 추가하지 않는다.
-미충족이면 미완료이며 <caller cap>에서, 또는 사용자가 이후 명시적으로 방향을 바꾸거나 취소하면 중단하고 상태와 재개 지점을 보고한다.”
+다음 중 하나면 이 조건은 끝난다: 위 검사와 해당 리뷰 통과, 또는 <caller cap>·리뷰 상한 도달, 또는 소유자 승인·사용자만 할 수 있는 조치만 남음, 또는 전제가 이미 해소됨, 또는 사용자가 이후 명시적으로 방향을 바꾸거나 취소함. 통과 외의 출구는 미충족 항목·사유·재개 지점을 보고하고 완료라 주장하지 않으며, 새 도구 호출 없이 같은 상태를 다시 보고하지 않는다.”
 Do not append the source's requirements or this skill's detailed procedures again.
 
 ## Seed-following condition
@@ -323,8 +337,9 @@ the Seed. Omit this clause entirely when no Seed is in play; most sessions have 
 Do not mandate delegation, a model, an effort dial, or a runtime-specific agent type. Delegation
 is an execution-time choice only for a concrete independent task with actual parallel benefit —
 state the fan-out path and its per-branch effort mechanism when delegation is named at all.
-State the caller's turn/time cap when supplied, otherwise choose a proportionate cap. Reaching it
-means stop with unmet conditions and the resume point; it does not prove completion.
+State the caller's turn/time cap when supplied, otherwise choose a proportionate cap. Write
+reaching it as an `or` exit (§Condition evidence): it ends the condition with unmet conditions and
+the resume point; it does not prove completion.
 
 ## Claude Code
 
@@ -383,7 +398,7 @@ SKIPPED  · telemetry 리포트 서식 정리 (테마가 달라 이 에픽과 �
 ```
 
 ```
-/goal <owner/repo#issue>@<observed updatedAt>의 <선택 범위>를 충족한다. 시작 시 원본 상태·버전을 재확인하고 변경/조회 실패면 적용을 보류해 확인받으며, 통과 시 요구 원문과 <baseline> 이후 변경을 대화에 출력한다. <검사 명령> exit 0을 보인다. <리뷰가 필요할 때만: <base> 대비 독립 요구사항 리뷰 1회, 실질 지적은 수정하거나 미해결로 보고(2라운드 상한)>. <사람 확인이 필요할 때만: 표본 N(선택 기준)으로 한정, 서브에이전트 판독 보고도 그 확인의 증거로 인정>. <보호·Git 권한 제한>을 지킨다. 미충족이면 미완료이고, 12턴에 이르거나 사용자가 이후 명시적으로 방향을 바꾸거나 취소하면 상태와 재개 지점을 보고하고 중단한다.
+/goal <owner/repo#issue>@<observed updatedAt>의 <선택 범위>를 충족한다. 시작 시 원본 상태·버전을 재확인하고 변경/조회 실패면 적용을 보류해 확인받으며, 통과 시 요구 원문과 <baseline> 이후 변경을 대화에 출력한다. <검사 명령> exit 0을 보인다. <리뷰가 필요할 때만: <base> 대비 독립 요구사항 리뷰 1회, 실질 지적은 수정하거나 미해결로 보고(2라운드 상한)>. <사람 확인이 필요할 때만: 표본 N(선택 기준)으로 한정, 서브에이전트 판독 보고도 그 확인의 증거로 인정>. <보호·Git 권한 제한>을 지킨다. 다음 중 하나면 이 조건은 끝난다: 위 검사와 해당 리뷰 통과, 또는 12턴·리뷰 상한 도달, 또는 소유자 승인·사용자만 할 수 있는 조치만 남음, 또는 전제가 이미 해소됨, 또는 사용자가 이후 명시적으로 방향을 바꾸거나 취소함. 통과 외의 출구는 미충족 항목·사유·재개 지점을 보고하고 완료라 주장하지 않으며, 새 도구 호출 없이 같은 상태를 다시 보고하지 않는다.
 ```
 
 ## Reference links and Rules (original wording)
