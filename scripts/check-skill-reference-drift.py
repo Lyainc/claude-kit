@@ -230,6 +230,7 @@ EXTERNAL_SLASH_IGNORE = {
     # native Claude Code commands
     "goal": "native /goal completion conditions",
     "code-review": "native /code-review",
+    "clear": "native /clear",
     # skills this repo retired; the mentions are past-tense records, not invocations
     "handoff": "retired; named only as the format session-close replaced",
     "capture": "retired by #480, superseded by /vault-save",
