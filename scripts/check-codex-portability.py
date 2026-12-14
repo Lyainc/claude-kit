@@ -346,7 +346,7 @@ def check(root: Path) -> list[str]:
             errors.append("thinking-tools/next-goal: missing condition reference")
         else:
             errors.extend(check_next_goal_condition(text, condition_reference))
-        if ("one plain `GOAL` paragraph" not in text or "never a `/goal` fence" not in text
+        if ("one plain `GOAL` paragraph" not in text or "a `/goal ` fence if the CLI offers `/goal`" not in text
                 or "Do not load Claude runtime details in Codex." not in text
                 or "no nested Claude Skill call" not in text):
             errors.append("thinking-tools/next-goal: missing Codex direct-output contract")

@@ -119,7 +119,7 @@ characters. Without native `/goal`, say unavailable and use plain `GOAL`. No pic
 
 ## Codex Portability
 
-Use `--runtime codex`: plain pick fields (and `TRACE`), then one plain `GOAL` paragraph; never a `/goal` fence.
+Use `--runtime codex`: plain pick fields (and `TRACE`), then a `/goal ` fence if the CLI offers `/goal`, else one plain `GOAL` paragraph.
 Use available native tools and conversation input; no nested Claude Skill call, Workflow, hooks or model routing.
 Do not load Claude runtime details in Codex. Native tool mapping: [the shared tool contract](../../reference/codex-portability.md).
 
