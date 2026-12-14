@@ -114,6 +114,7 @@ NEXT_GOAL_CONDITION_RULES = {
     )),
     "stop remains incomplete": ("skill", (
         "reaching it means stop with unmet conditions and resume point, never completion",
+        "so does a later explicit user redirect or cancel",
     )),
     "metadata and source comparison before application": ("safety", (
         "Apply this whether the condition is full or abbreviated",
