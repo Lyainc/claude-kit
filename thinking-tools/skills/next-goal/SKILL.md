@@ -99,12 +99,12 @@ not zero. Cap rounds separately from turns/time across tools and replacement age
 only unresolved material findings justify another round. Infrastructure failure consumes the
 attempt: inspect directly, report reduced evidence, never retry elsewhere. Stricter caller limits win.
 
-**Seed-following work**: read `reference.md` §Seed-following condition (binding): path,
-seed-diff-grading attachment, spec-not-work-log clause; omit without a Seed.
+**Seed-following work**: read `reference.md` §Seed-following condition (binding) for the path,
+grading and spec-not-log clauses; omit without a Seed.
 
-Do not mandate delegation, model, effort or agent type (§Delegation). Use the caller's cap or
-a proportionate one; reaching it means stop with unmet conditions and resume point, never
-completion; so does a later explicit user redirect or cancel (not a status query).
+Never mandate delegation, model, effort or agent type. Use the caller's cap or
+a proportionate one. Stops are `or` exits (§Condition evidence: cap, owner/user action,
+resolved premise, explicit user redirect), each reporting unmet items and resume point, never completion.
 
 ## Output format
 

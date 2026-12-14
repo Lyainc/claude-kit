@@ -80,7 +80,10 @@ specialization stacks into the same prompt, so it borrows these names rather tha
 
 The third state exists because a two-state judgment forces every execution-based criterion
 into one of two failures: promoted to a blocker it never was, or silently dropped. When you
-use it, name what would decide it ("`check-x.py`를 실행해야 확인된다").
+use it, name what would decide it ("`check-x.py`를 실행해야 확인된다"). Do not run or stub the
+artifact yourself to settle it (`node -e`, ad-hoc scripts): execution is the caller's evidence,
+and running it here multiplies tool calls without changing the requirement verdict. Cite
+check output the caller already put in front of you; otherwise leave the third state.
 
 ## 3. Severity
 

@@ -113,8 +113,8 @@ NEXT_GOAL_CONDITION_RULES = {
         "Infrastructure failure consumes the attempt", "never retry elsewhere",
     )),
     "stop remains incomplete": ("skill", (
-        "reaching it means stop with unmet conditions and resume point, never completion",
-        "so does a later explicit user redirect or cancel",
+        "Stops are `or` exits", "explicit user redirect",
+        "each reporting unmet items and resume point, never completion",
     )),
     "metadata and source comparison before application": ("safety", (
         "Apply this whether the condition is full or abbreviated",
