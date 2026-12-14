@@ -458,8 +458,13 @@ the runtime rules below. Nothing follows the condition.
 
 Codex Portability:
 
-Render the three pick fields (and `TRACE` when rendered), then one plain `GOAL` paragraph — never a `/goal` fence; Codex has
-no equivalent slash command to paste into. Use only available native tools and conversation
+Render the three pick fields (and `TRACE` when rendered), then the condition. Codex CLI
+0.177.1 lists `goals` as a stable enabled feature and documents `/goal <objective>`, `edit`,
+`pause`, `resume` and `clear` (observed 2026-12-12); there, use the same `/goal ` fence and
+4,000-character limit as Claude Code. Where the surface does not offer `/goal` (non-interactive
+`exec`, an older CLI, unknown support), emit one plain `GOAL` paragraph. A natural-language
+redirect is not shown to update the stored Codex goal, so the redirect clause stays in the
+condition and the user may still `/goal edit` or `/goal clear`. Use only available native tools and conversation
 input; no nested Claude Skill call, Workflow, hook payload, or model-routing instruction is
 required or available. Do not load Claude runtime details in Codex. Use
 [the shared tool contract](../../reference/codex-portability.md) only when native tool mapping
