@@ -81,8 +81,7 @@ unverifiable pins use full text. For source-less `session`/`backlog`: full probl
 resume point, files and criteria. Never create a source just for brevity.
 Keep scope, all caller checks/options/scoring caveats, independent review/base/round cap,
 protections, Git permissions, unresolved facts, turn/time cap and “any unmet item means incomplete”
-inline. Omit only source-owned requirement retelling and recoverable context. Abbreviate
-only without loss; else full text. Use absolute dates.
+inline. Omit only source-owned requirement retelling and recoverable context. Use absolute dates.
 
 Keep the caller's Git completion contract: verified work includes authorized commits and push.
 Explicit exclusions override it; a push/PR exclusion does not by itself exclude local commits.
@@ -90,21 +89,22 @@ PR needs a reviewable unit and owner authorization. Missing approval stays on ho
 never call local work published or mandate a merge.
 
 State behavior and bounded proof, not a plan (§Condition evidence). Repeat passing
-checks only for changes, failures or unresolved material issues. Source, installed contents,
-discovery and live behavior need separate evidence.
+checks only for changes, failures or unresolved material issues. Source, install, discovery and
+live behavior each need evidence.
 
-Nontrivial work needs one independent requirement-gap review of the explicit diff/base and
-requirements, ignoring style nits, via native review (`thinking-tools:requirement-gap-reviewer`
-when available). Cap rounds separately from turns/time across tools and replacement agents; only
-material findings justify another round. Infrastructure failure consumes the attempt: inspect
-directly, report reduced evidence, never retry elsewhere. Stricter caller limits win.
+If requirements need judgment no check proves, or risk is high, require one independent
+requirement-gap review of the explicit diff/base and requirements
+(`thinking-tools:requirement-gap-reviewer` if available): material findings fixed or reported,
+not zero. Cap rounds separately from turns/time across tools and replacement agents;
+only unresolved material findings justify another round. Infrastructure failure consumes the
+attempt: inspect directly, report reduced evidence, never retry elsewhere. Stricter caller limits win.
 
 **Seed-following work**: read `reference.md` §Seed-following condition (binding): path,
 seed-diff-grading attachment, spec-not-work-log clause; omit without a Seed.
 
-Do not mandate delegation, model, effort or agent type; naming delegation needs its fan-out path
-and per-branch effort mechanism. Use the caller's cap or a proportionate one; reaching it means
-stop with unmet conditions and resume point, never completion.
+Do not mandate delegation, model, effort or agent type (§Delegation). Use the caller's cap or
+a proportionate one; reaching it means stop with unmet conditions and resume point, never
+completion; so does a later explicit user redirect or cancel (not a status query).
 
 ## Output format
 
@@ -114,8 +114,7 @@ not also print them. **Direct call**: display, then condition. Nothing follows t
 ## Claude Code
 
 Use `--runtime claude` for the read-only pick box. Short pointer: fence `/goal ` plus the paragraph.
-Full/long condition: precede a body-only fence with “Type `/goal `, then paste the body”; a routine
-puts this hint in its report. Never nest fences or put tables/frames in the goal; cap it at 4,000
+Full/long condition: precede a body-only fence with “Type `/goal `, then paste the body”. Never nest fences or put tables/frames in the goal; cap it at 4,000
 characters. Without native `/goal`, say unavailable and use plain `GOAL`. No pick uses no fence.
 
 ## Codex Portability

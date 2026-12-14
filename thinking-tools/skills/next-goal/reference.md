@@ -291,8 +291,9 @@ check, require at least one relevant verified check with exit 0; if unknown, say
 completion unverified. Include their required
 exit/result semantics and known execution options; do not replace a known command with “look
 up the docs”. In particular scoring caveats and cost/publication flags are not expendable
-background. Unknown commands stay explicitly unknown, never fabricated. Carry one independent
-requirement-gap review with base and round cap; a stricter caller limit wins.
+background. Unknown commands stay explicitly unknown, never fabricated. When the review applies
+(Phase 2), carry one independent requirement-gap review with base and round cap; a stricter
+caller limit wins.
 
 Do not add commit/push/PR authority because work is proposed. State the caller's actual permission
 or that unapproved actions remain on hold. Preserve exclusions and source-specific constraints.
@@ -301,9 +302,9 @@ against the caller/source before emitting; dropping a caveat is not successful a
 
 Compact shape (placeholders are illustrative, not executable):
 “<Seed path>@<full SHA>의 <selected ids>를 충족한다. <compact source gate>. <all required checks and
-result semantics>; <base> 대비 독립 요구사항 리뷰 0건(최대 <cap>회, 인프라 실패 포함·우회 재시도 금지).
+result semantics>; <리뷰가 필요할 때만: <base> 대비 독립 요구사항 리뷰 1회, 실질 지적은 수정하거나 미해결로 보고(최대 <cap>회, 인프라 실패 포함·우회 재시도 금지)>.
 <protection/Git limits and unresolved facts>. Seed는 명세로 유지하고 진행 기록을 추가하지 않는다.
-미충족이면 미완료이며 <caller cap>에서 중단하고 재개 지점을 남긴다.”
+미충족이면 미완료이며 <caller cap>에서, 또는 사용자가 이후 명시적으로 방향을 바꾸거나 취소하면 중단하고 상태와 재개 지점을 보고한다.”
 Do not append the source's requirements or this skill's detailed procedures again.
 
 ## Seed-following condition
@@ -382,7 +383,7 @@ SKIPPED  · telemetry 리포트 서식 정리 (테마가 달라 이 에픽과 �
 ```
 
 ```
-/goal <owner/repo#issue>@<observed updatedAt>의 <선택 범위>를 충족한다. 시작 시 원본 상태·버전을 재확인하고 변경/조회 실패면 적용을 보류해 확인받으며, 통과 시 요구 원문과 <baseline> 이후 변경을 대화에 출력한다. <검사 명령> exit 0과 <base> 대비 독립 요구사항 리뷰 0건(2라운드 상한)을 보인다. <사람 확인이 필요할 때만: 표본 N(선택 기준)으로 한정, 서브에이전트 판독 보고도 그 확인의 증거로 인정>. <보호·Git 권한 제한>을 지킨다. 미충족이면 미완료이고 12턴에서 중단한다.
+/goal <owner/repo#issue>@<observed updatedAt>의 <선택 범위>를 충족한다. 시작 시 원본 상태·버전을 재확인하고 변경/조회 실패면 적용을 보류해 확인받으며, 통과 시 요구 원문과 <baseline> 이후 변경을 대화에 출력한다. <검사 명령> exit 0을 보인다. <리뷰가 필요할 때만: <base> 대비 독립 요구사항 리뷰 1회, 실질 지적은 수정하거나 미해결로 보고(2라운드 상한)>. <사람 확인이 필요할 때만: 표본 N(선택 기준)으로 한정, 서브에이전트 판독 보고도 그 확인의 증거로 인정>. <보호·Git 권한 제한>을 지킨다. 미충족이면 미완료이고, 12턴에 이르거나 사용자가 이후 명시적으로 방향을 바꾸거나 취소하면 상태와 재개 지점을 보고하고 중단한다.
 ```
 
 ## Reference links and Rules (original wording)
@@ -420,8 +421,12 @@ not have.
 
 Phase 2, final review and review-round cap:
 
-For nontrivial work, require one independent final review with an explicit diff/base scope and
-requirements, ignoring style-only nits. Use the current runtime's native review capability, and
+When selected requirements need judgment that no deterministic check proves, or the work is
+high-risk, require one independent final review with an explicit diff/base scope and
+requirements, ignoring style-only nits. An existing test suite alone does not waive it; the lack
+of a check alone does not demand it. Its bar is that material findings (unmet requirement,
+regression, safety/permission risk) are fixed or reported as unresolved — never a zero-finding
+count, which turns the reviewer's output into the target and invites extra rounds. Use the current runtime's native review capability, and
 name the requirement-gap axis explicitly (`subagent_type: "thinking-tools:requirement-gap-reviewer"`
 with the same base ref) rather than falling through to a generic reviewer. The condition declares
 a review-round cap, separate from its turn/time cap, shared across tools, invocation methods, and
