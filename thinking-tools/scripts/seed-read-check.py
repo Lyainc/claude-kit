@@ -28,6 +28,7 @@ import re
 import shlex
 import shutil
 import sys
+from typing import NamedTuple
 import tempfile
 from pathlib import Path
 from urllib.parse import unquote, urlparse
@@ -58,36 +59,50 @@ SEED_KEYS = tuple(re.compile(r"(?m)^" + _PREFIX + k) for k in ("lifecycle:", "su
 GLOB_CHARS = "*?["
 GLOB_CAP = 500
 GENERIC_HEAD = POST_HEAD + ": 출력에 Seed 본문이 있는데 어느 Seed인지"  # the post guard's unidentified block opens like this
-NAME_ONLY_LONG = {"--files-with-matches", "--files-without-match", "--count", "--quiet", "--silent"}
-# Per tool: (short flags that print only names/counts/nothing, value-free short flags, short
-# options that take a value, long options that take a value, value-free long options). rg -L is
-# --follow and still prints bodies. An option outside these sets may take the next word as its
-# value (`grep --exclude -c`, `rg -r -c`), so it ends the scan as not name-only (fail closed).
-_GREP = ("lLcq", "rRiIvwxnhHsEFGPoaUzT", "efmABCdD",
-         {"--regexp", "--file", "--include", "--exclude", "--exclude-dir", "--exclude-from", "--label",
-          "--max-count", "--context", "--before-context", "--after-context", "--devices", "--directories",
-          "--binary-files"},
-         {"--recursive", "--dereference-recursive", "--ignore-case", "--no-ignore-case", "--invert-match",
-          "--word-regexp", "--line-regexp", "--line-number", "--with-filename", "--no-filename",
-          "--no-messages", "--extended-regexp", "--fixed-strings", "--basic-regexp", "--perl-regexp",
-          "--text", "--null", "--null-data"})
-NAME_ONLY_SHORT = {"grep": _GREP, "egrep": _GREP, "fgrep": _GREP,
-                   "rg": ("lcq", "isSwxvnNHuFPzL", "efgtTmABCMjrE",
-                          {"--regexp", "--file", "--glob", "--iglob", "--type", "--type-not", "--replace",
-                           "--pre", "--pre-glob", "--max-count", "--context", "--before-context",
-                           "--after-context", "--encoding", "--max-depth", "--threads", "--max-columns"},
-                          {"--ignore-case", "--case-sensitive", "--smart-case", "--word-regexp",
-                           "--line-regexp", "--invert-match", "--line-number", "--no-line-number",
-                           "--with-filename", "--no-filename", "--fixed-strings", "--pcre2", "--null",
-                           "--hidden", "--no-ignore", "--follow", "--unrestricted", "--text",
-                           "--search-zip"})}
+class SearchOpts(NamedTuple):
+    """How one search tool's options read: which print only names/counts/nothing, which take a value."""
+    only: str  # short flags that print only names, counts or nothing
+    boolean: str  # value-free short flags that may share a cluster with them
+    value_short: str  # short options taking a value (attached, or the next word)
+    value_long: frozenset  # long options taking a value (`=` form, or the next word)
+    free_long: frozenset  # value-free long options
+    only_long: frozenset  # long options that print only names, counts or nothing
+
+
+# rg -L is --follow and still prints bodies. An option outside these sets may take the next word as
+# its value (`grep --exclude -c`) or print bodies again (`rg -c --json`), so it fails closed. The
+# sets are narrow on purpose: a harmless option left out only asks for metadata first.
+_GREP = SearchOpts(
+    "lLcq", "rRiIvwxnhHsEFGPoaUzT", "efmABCdD",
+    frozenset({"--regexp", "--file", "--include", "--exclude", "--exclude-dir", "--exclude-from", "--label",
+               "--max-count", "--context", "--before-context", "--after-context", "--devices", "--directories",
+               "--binary-files"}),
+    frozenset({"--recursive", "--dereference-recursive", "--ignore-case", "--no-ignore-case", "--invert-match",
+               "--word-regexp", "--line-regexp", "--line-number", "--with-filename", "--no-filename",
+               "--no-messages", "--extended-regexp", "--fixed-strings", "--basic-regexp", "--perl-regexp",
+               "--text", "--null", "--null-data"}),
+    frozenset({"--files-with-matches", "--files-without-match", "--count", "--quiet", "--silent"}))
+SEARCH_OPTS = {"grep": _GREP, "egrep": _GREP, "fgrep": _GREP,
+               "rg": SearchOpts(
+                   "lcq", "isSwxvnNHuFPzL", "efgtTmABCMjrE",
+                   frozenset({"--regexp", "--file", "--glob", "--iglob", "--type", "--type-not", "--replace",
+                              "--pre", "--pre-glob", "--max-count", "--context", "--before-context",
+                              "--after-context", "--encoding", "--max-depth", "--threads", "--max-columns"}),
+                   frozenset({"--ignore-case", "--case-sensitive", "--smart-case", "--word-regexp",
+                              "--line-regexp", "--invert-match", "--line-number", "--no-line-number",
+                              "--with-filename", "--no-filename", "--fixed-strings", "--pcre2", "--null",
+                              "--hidden", "--no-ignore", "--follow", "--unrestricted", "--text",
+                              "--search-zip"}),
+                   # --files lists file names and reads no body (#934)
+                   frozenset({"--files-with-matches", "--files-without-match", "--count", "--quiet", "--files"}))}
 
 
 def name_only_search(first: str, words: list[str]) -> bool:
     """True when a grep/rg run prints only file names, counts or nothing (never Seed text)."""
-    if first not in NAME_ONLY_SHORT:
+    opts = SEARCH_OPTS.get(first)
+    if opts is None:
         return False
-    only, boolean, value_short, value_long, free_long = NAME_ONLY_SHORT[first]
+    only, boolean, value_short, value_long, free_long, only_long = opts
     skip = found_any = False
     # Scan every option, not just up to the first name-only flag: a later output option
     # (`rg -c --json`, ugrep `-l --format=%O`) prints bodies again. Unknown ones fail closed.
@@ -97,7 +112,7 @@ def name_only_search(first: str, words: list[str]) -> bool:
             continue
         if w == "--":
             break
-        if w in NAME_ONLY_LONG:
+        if w in only_long:
             found_any = True
             continue
         if w.startswith("--"):
@@ -105,7 +120,7 @@ def name_only_search(first: str, words: list[str]) -> bool:
             if name in value_long:
                 skip = "=" not in w
             elif name not in free_long or "=" in w:
-                return False  # unknown long option: may take the next word or print bodies (narrow on purpose)
+                return False  # unknown long option: may take the next word or print bodies
             continue
         if not w.startswith("-") or w == "-":
             continue  # pattern or path
@@ -121,6 +136,8 @@ def name_only_search(first: str, words: list[str]) -> bool:
                 return False  # unknown short option
         found_any = found_any or found
     return found_any
+
+
 PATTERN_CMDS = {"grep", "egrep", "fgrep", "rg", "sed", "awk"}  # first non-option argument is a pattern/script
 PATTERN_OPT = re.compile(r"-[A-Za-z]*[ef]$")  # short option cluster ending in -e/-f takes a value
 VAR_REF = re.compile(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))")
@@ -328,8 +345,6 @@ def bash_candidates(command: str, cwd: str) -> list[str]:
             continue
         if first not in READERS or (first == "sed" and any(
                 w.startswith("--in-place") or SED_INPLACE.match(w) for w in words[1:])):
-            continue
-        if first == "rg" and "--files" in words:  # lists file names only; reads no body (#934)
             continue
         if name_only_search(first, words):
             continue  # names/counts/nothing only; never prints Seed text
@@ -839,13 +854,14 @@ def _self_test() -> int:
                     "rg --iglob -c goal docs/specs/x.yaml", "rg --pre -l goal docs/specs/x.yaml",
                     "rg -E -c goal docs/specs/x.yaml", "rg -cr x goal docs/specs/x.yaml",
                     "rg -c --json goal docs/specs/x.yaml", "rg -l --json goal docs/specs/x.yaml",
-                    "rg --count --json goal docs/specs/x.yaml", "grep -l --format=%O goal docs/specs/x.yaml"):
-            check("bash " + cmd.split(" goal")[0].split(" docs")[0] + " still reads", decide(bash(cmd, t_none)), True)
+                    "rg --count --json goal docs/specs/x.yaml", "grep -l --format=%O goal docs/specs/x.yaml",
+                    "rg -e --files docs/specs/x.yaml", "rg --glob --files goal docs/specs/x.yaml"):
+            check("bash " + cmd + " still reads", decide(bash(cmd, t_none)), True)
         for cmd in ("grep -c provenance docs/specs/x.yaml", "grep --include=*.yaml -l goal docs/specs/x.yaml",
                     "grep -r --ignore-case -l goal docs/specs/x.yaml", "grep -e goal -c docs/specs/x.yaml",
                     "rg -tyaml -l goal docs/specs/x.yaml", "rg --glob '*.yaml' -c goal docs/specs/x.yaml",
                     "rg --count goal docs/specs/x.yaml", "grep -l -r goal docs/specs/x.yaml"):
-            check("bash name-only " + cmd.split(" docs")[0] + " is no read", decide(bash(cmd, t_none)), False)
+            check("bash " + cmd + " is no read", decide(bash(cmd, t_none)), False)
         check("bash rg --files beside a cat still reads", decide(bash("rg --files docs; cat docs/specs/x.yaml", t_none)), True)
         # #934: metadata through a variable (live cd1/CDS/CB shape) is metadata, before and after.
         check("bash metadata loop through $S is not denied", decide(bash(
