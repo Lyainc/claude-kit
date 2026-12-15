@@ -88,7 +88,9 @@ def name_only_search(first: str, words: list[str]) -> bool:
     if first not in NAME_ONLY_SHORT:
         return False
     only, boolean, value_short, value_long, free_long = NAME_ONLY_SHORT[first]
-    skip = False
+    skip = found_any = False
+    # Scan every option, not just up to the first name-only flag: a later output option
+    # (`rg -c --json`, ugrep `-l --format=%O`) prints bodies again. Unknown ones fail closed.
     for w in words[1:]:
         if skip:  # the value of the previous option, whatever it looks like (-e -c)
             skip = False
@@ -96,13 +98,14 @@ def name_only_search(first: str, words: list[str]) -> bool:
         if w == "--":
             break
         if w in NAME_ONLY_LONG:
-            return True
+            found_any = True
+            continue
         if w.startswith("--"):
             name = w.split("=", 1)[0]
             if name in value_long:
                 skip = "=" not in w
             elif name not in free_long or "=" in w:
-                return False  # unknown long option: it may swallow the next word
+                return False  # unknown long option: may take the next word or print bodies (narrow on purpose)
             continue
         if not w.startswith("-") or w == "-":
             continue  # pattern or path
@@ -116,9 +119,8 @@ def name_only_search(first: str, words: list[str]) -> bool:
                 break
             elif c not in boolean:
                 return False  # unknown short option
-        if found:
-            return True
-    return False
+        found_any = found_any or found
+    return found_any
 PATTERN_CMDS = {"grep", "egrep", "fgrep", "rg", "sed", "awk"}  # first non-option argument is a pattern/script
 PATTERN_OPT = re.compile(r"-[A-Za-z]*[ef]$")  # short option cluster ending in -e/-f takes a value
 VAR_REF = re.compile(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))")
@@ -835,12 +837,14 @@ def _self_test() -> int:
                     "grep -m -c goal docs/specs/x.yaml", "grep -ie -c docs/specs/x.yaml",
                     "rg -r -c goal docs/specs/x.yaml", "rg --replace -l goal docs/specs/x.yaml",
                     "rg --iglob -c goal docs/specs/x.yaml", "rg --pre -l goal docs/specs/x.yaml",
-                    "rg -E -c goal docs/specs/x.yaml", "rg -cr x goal docs/specs/x.yaml"):
+                    "rg -E -c goal docs/specs/x.yaml", "rg -cr x goal docs/specs/x.yaml",
+                    "rg -c --json goal docs/specs/x.yaml", "rg -l --json goal docs/specs/x.yaml",
+                    "rg --count --json goal docs/specs/x.yaml", "grep -l --format=%O goal docs/specs/x.yaml"):
             check("bash " + cmd.split(" goal")[0].split(" docs")[0] + " still reads", decide(bash(cmd, t_none)), True)
         for cmd in ("grep -c provenance docs/specs/x.yaml", "grep --include=*.yaml -l goal docs/specs/x.yaml",
                     "grep -r --ignore-case -l goal docs/specs/x.yaml", "grep -e goal -c docs/specs/x.yaml",
                     "rg -tyaml -l goal docs/specs/x.yaml", "rg --glob '*.yaml' -c goal docs/specs/x.yaml",
-                    "rg --count goal docs/specs/x.yaml"):
+                    "rg --count goal docs/specs/x.yaml", "grep -l -r goal docs/specs/x.yaml"):
             check("bash name-only " + cmd.split(" docs")[0] + " is no read", decide(bash(cmd, t_none)), False)
         check("bash rg --files beside a cat still reads", decide(bash("rg --files docs; cat docs/specs/x.yaml", t_none)), True)
         # #934: metadata through a variable (live cd1/CDS/CB shape) is metadata, before and after.
