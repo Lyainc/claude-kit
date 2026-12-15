@@ -59,30 +59,65 @@ GLOB_CHARS = "*?["
 GLOB_CAP = 500
 GENERIC_HEAD = POST_HEAD + ": 출력에 Seed 본문이 있는데 어느 Seed인지"  # the post guard's unidentified block opens like this
 NAME_ONLY_LONG = {"--files-with-matches", "--files-without-match", "--count", "--quiet", "--silent"}
-# Per tool: (short flags that print only names/counts/nothing, value-free flags that may share
-# their cluster). rg -L is --follow and still prints bodies. A cluster holding any other letter
-# (-tyaml, -ecount) or a word that is an option's value (-e -c) is not name-only.
-_GREP_FLAGS = ("lLcq", "rRiIvwxnhHsEFGPoaUz")
-NAME_ONLY_SHORT = {"grep": _GREP_FLAGS, "egrep": _GREP_FLAGS, "fgrep": _GREP_FLAGS,
-                   "rg": ("lcq", "isSwxvnNHuFPz")}
-OPT_VALUE_PREV = re.compile(r"^(-[A-Za-z]*[efgtTmABCdDMj]|--(regexp|file|glob|type))$")
+# Per tool: (short flags that print only names/counts/nothing, value-free short flags, short
+# options that take a value, long options that take a value, value-free long options). rg -L is
+# --follow and still prints bodies. An option outside these sets may take the next word as its
+# value (`grep --exclude -c`, `rg -r -c`), so it ends the scan as not name-only (fail closed).
+_GREP = ("lLcq", "rRiIvwxnhHsEFGPoaUzT", "efmABCdD",
+         {"--regexp", "--file", "--include", "--exclude", "--exclude-dir", "--exclude-from", "--label",
+          "--max-count", "--context", "--before-context", "--after-context", "--devices", "--directories",
+          "--binary-files"},
+         {"--recursive", "--dereference-recursive", "--ignore-case", "--no-ignore-case", "--invert-match",
+          "--word-regexp", "--line-regexp", "--line-number", "--with-filename", "--no-filename",
+          "--no-messages", "--extended-regexp", "--fixed-strings", "--basic-regexp", "--perl-regexp",
+          "--text", "--null", "--null-data"})
+NAME_ONLY_SHORT = {"grep": _GREP, "egrep": _GREP, "fgrep": _GREP,
+                   "rg": ("lcq", "isSwxvnNHuFPzL", "efgtTmABCMjrE",
+                          {"--regexp", "--file", "--glob", "--iglob", "--type", "--type-not", "--replace",
+                           "--pre", "--pre-glob", "--max-count", "--context", "--before-context",
+                           "--after-context", "--encoding", "--max-depth", "--threads", "--max-columns"},
+                          {"--ignore-case", "--case-sensitive", "--smart-case", "--word-regexp",
+                           "--line-regexp", "--invert-match", "--line-number", "--no-line-number",
+                           "--with-filename", "--no-filename", "--fixed-strings", "--pcre2", "--null",
+                           "--hidden", "--no-ignore", "--follow", "--unrestricted", "--text",
+                           "--search-zip"})}
 
 
 def name_only_search(first: str, words: list[str]) -> bool:
     """True when a grep/rg run prints only file names, counts or nothing (never Seed text)."""
     if first not in NAME_ONLY_SHORT:
         return False
-    only, boolean = NAME_ONLY_SHORT[first]
-    prev = ""
+    only, boolean, value_short, value_long, free_long = NAME_ONLY_SHORT[first]
+    skip = False
     for w in words[1:]:
+        if skip:  # the value of the previous option, whatever it looks like (-e -c)
+            skip = False
+            continue
         if w == "--":
             break
-        if not OPT_VALUE_PREV.match(prev):
-            body = set(w[1:])
-            if w in NAME_ONLY_LONG or (w.startswith("-") and not w.startswith("--") and body
-                                       and body <= set(only + boolean) and body & set(only)):
-                return True
-        prev = w
+        if w in NAME_ONLY_LONG:
+            return True
+        if w.startswith("--"):
+            name = w.split("=", 1)[0]
+            if name in value_long:
+                skip = "=" not in w
+            elif name not in free_long or "=" in w:
+                return False  # unknown long option: it may swallow the next word
+            continue
+        if not w.startswith("-") or w == "-":
+            continue  # pattern or path
+        found = False
+        for i, c in enumerate(w[1:]):
+            if c in only:
+                found = True
+            elif c in value_short:
+                skip = i == len(w) - 2  # -e alone takes the next word; -tyaml carries its value
+                found = False  # letters after a value letter are its value, not flags
+                break
+            elif c not in boolean:
+                return False  # unknown short option
+        if found:
+            return True
     return False
 PATTERN_CMDS = {"grep", "egrep", "fgrep", "rg", "sed", "awk"}  # first non-option argument is a pattern/script
 PATTERN_OPT = re.compile(r"-[A-Za-z]*[ef]$")  # short option cluster ending in -e/-f takes a value
@@ -793,6 +828,20 @@ def _self_test() -> int:
         check("bash grep -e -c still reads", decide(bash("grep -e -c docs/specs/x.yaml", t_none)), True)
         check("bash grep --regexp -c still reads", decide(bash("grep --regexp -c docs/specs/x.yaml", t_none)), True)
         check("bash grep -rl is no read", decide(bash("grep -rl x docs/specs/x.yaml", t_none)), False)
+        # A value-taking option swallows the next word: `-c`/`-l` there is its value, not a flag.
+        for cmd in ("grep --exclude -c goal docs/specs/x.yaml", "grep --label -l goal docs/specs/x.yaml",
+                    "grep --include -c goal docs/specs/x.yaml", "grep --exclude-dir -l goal docs/specs/x.yaml",
+                    "grep --exclude-from -c goal docs/specs/x.yaml", "grep --unknown-opt -c goal docs/specs/x.yaml",
+                    "grep -m -c goal docs/specs/x.yaml", "grep -ie -c docs/specs/x.yaml",
+                    "rg -r -c goal docs/specs/x.yaml", "rg --replace -l goal docs/specs/x.yaml",
+                    "rg --iglob -c goal docs/specs/x.yaml", "rg --pre -l goal docs/specs/x.yaml",
+                    "rg -E -c goal docs/specs/x.yaml", "rg -cr x goal docs/specs/x.yaml"):
+            check("bash " + cmd.split(" goal")[0].split(" docs")[0] + " still reads", decide(bash(cmd, t_none)), True)
+        for cmd in ("grep -c provenance docs/specs/x.yaml", "grep --include=*.yaml -l goal docs/specs/x.yaml",
+                    "grep -r --ignore-case -l goal docs/specs/x.yaml", "grep -e goal -c docs/specs/x.yaml",
+                    "rg -tyaml -l goal docs/specs/x.yaml", "rg --glob '*.yaml' -c goal docs/specs/x.yaml",
+                    "rg --count goal docs/specs/x.yaml"):
+            check("bash name-only " + cmd.split(" docs")[0] + " is no read", decide(bash(cmd, t_none)), False)
         check("bash rg --files beside a cat still reads", decide(bash("rg --files docs; cat docs/specs/x.yaml", t_none)), True)
         # #934: metadata through a variable (live cd1/CDS/CB shape) is metadata, before and after.
         check("bash metadata loop through $S is not denied", decide(bash(
