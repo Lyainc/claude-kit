@@ -43,7 +43,7 @@ patterns it lists (#689). Entries the diff under review adds or changes do not a
 
 ### Manifests and versions
 Flag a diff where `{plugin}/.claude-plugin/plugin.json` and `{plugin}/plugin.json` disagree on
-name or version, or that changes an existing plugin's version outside a `chore(release)` commit.
+name or version, or that changes an existing plugin's version outside the release workflow (`RELEASING.md`).
 A newly added plugin may carry its own initial version (`RELEASING.md` → Version policy).
 
 ### Runtime enforcement claims

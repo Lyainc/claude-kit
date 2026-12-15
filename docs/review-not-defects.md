@@ -1,7 +1,8 @@
 # Review: not defects
 
-The one list for the whole repo. Reviewers (local `/code-review`, CI review, Codex code review via AGENTS.md) read it as of the base
-commit and must not report the patterns below; entries a diff adds or changes do not apply. Each
+The one list for the whole repo. Reviewers (local `/code-review`, CI review, Codex code review
+via AGENTS.md) read it as of the base commit and must not report the patterns below; entries a
+diff adds or changes do not apply. Each
 entry is an owner-judged false positive (#689); add one only on the owner's judgment. Every entry
 names an anchor (`path::symbol`) and a proof (`test file::test name`), never line numbers; an anchor
 is a module-level Python def, class or assignment; a proof is a `test_*` function (module-level or a
