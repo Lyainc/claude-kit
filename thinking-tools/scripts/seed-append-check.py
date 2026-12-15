@@ -42,6 +42,7 @@ import json
 import importlib.util
 import os
 import re
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -914,9 +915,12 @@ def _self_test() -> int:
         finally:
             os.environ["PATH"] = old_path
         lc_real = lifecycle_reason("", lc_seed % "zz", lc_path)
+        subprocess.run(["git", "init", "-q", tmp], check=True)  # a full repo that lacks the commit
+        lc_missing = lifecycle_reason("", lc_seed % ("b" * 40), lc_path)
     lc_checks = [
         ("lifecycle commit unverifiable (git unavailable) fails open", not lc_unverifiable),
         ("lifecycle real validation error still denies", bool(lc_real)),
+        ("lifecycle missing commit in a real repo still denies", "evidence commit unavailable" in lc_missing),
     ]
     for name, ok in lc_checks:
         if not ok:
