@@ -306,9 +306,10 @@ def lifecycle_reason(existing: str, result: str, path: str) -> str:
             return ""
         root = sr.find_root(path)
         errors = sr.lifecycle.validate(after, root)
-        errors += sr.validate_provenance(sr.Reader(root),after,None)
+        reader = sr.Reader(root)
+        errors += sr.validate_provenance(reader,after,None)
         if existing:
-            errors += sr.lifecycle.transition(before,after,sr.Reader(root))
+            errors += sr.lifecycle.transition(before,after,reader)
         errors = [e for e in errors if not isinstance(e,sr.lifecycle.Unverifiable)]  # cannot verify here: fail open
         if errors:
             return "Seed 수명주기 변경이 유효하지 않아요: " + "; ".join(errors)
