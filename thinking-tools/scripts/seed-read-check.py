@@ -28,9 +28,9 @@ import re
 import shlex
 import shutil
 import sys
-from typing import NamedTuple
 import tempfile
 from pathlib import Path
+from typing import NamedTuple
 from urllib.parse import unquote, urlparse
 
 HERE = Path(__file__).resolve().parent
@@ -41,7 +41,7 @@ _spec.loader.exec_module(_sac)
 
 TOOLS = ("seed-relations.py", "seed-lifecycle.py", "seed-id-migrate.py",
          "seed-append-check.py", "seed-read-check.py")
-READERS = {"cat", "head", "tail", "sed", "less", "more", "grep", "egrep", "rg", "awk",
+READERS = {"cat", "head", "tail", "sed", "less", "more", "grep", "egrep", "fgrep", "rg", "awk",
            "nl", "bat", "view", "yq", "for", "do", "while", "until", "xargs"}
 HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 SED_INPLACE = re.compile(r"-[A-Za-z]*i")
@@ -86,7 +86,7 @@ SEARCH_OPTS = {"grep": _GREP, "egrep": _GREP, "fgrep": _GREP,
                "rg": SearchOpts(
                    "lcq", "isSwxvnNHuFPzL", "efgtTmABCMjrE",
                    frozenset({"--regexp", "--file", "--glob", "--iglob", "--type", "--type-not", "--replace",
-                              "--pre", "--pre-glob", "--max-count", "--context", "--before-context",
+                              "--pre", "--pre-glob", "--sort", "--sortr", "--max-count", "--context", "--before-context",
                               "--after-context", "--encoding", "--max-depth", "--threads", "--max-columns"}),
                    frozenset({"--ignore-case", "--case-sensitive", "--smart-case", "--word-regexp",
                               "--line-regexp", "--invert-match", "--line-number", "--no-line-number",
@@ -112,6 +112,8 @@ def name_only_search(first: str, words: list[str]) -> bool:
             continue
         if w == "--":
             break
+        if w == "--files" and first == "rg":
+            return True  # a listing reads no body whatever follows; an unknown option before it already failed closed
         if w in only_long:
             found_any = True
             continue
@@ -130,8 +132,7 @@ def name_only_search(first: str, words: list[str]) -> bool:
                 found = True
             elif c in value_short:
                 skip = i == len(w) - 2  # -e alone takes the next word; -tyaml carries its value
-                found = False  # letters after a value letter are its value, not flags
-                break
+                break  # letters after a value letter are its value, not flags (-ec); those before count (-ce)
             elif c not in boolean:
                 return False  # unknown short option
         found_any = found_any or found
@@ -852,7 +853,8 @@ def _self_test() -> int:
                     "grep -m -c goal docs/specs/x.yaml", "grep -ie -c docs/specs/x.yaml",
                     "rg -r -c goal docs/specs/x.yaml", "rg --replace -l goal docs/specs/x.yaml",
                     "rg --iglob -c goal docs/specs/x.yaml", "rg --pre -l goal docs/specs/x.yaml",
-                    "rg -E -c goal docs/specs/x.yaml", "rg -cr x goal docs/specs/x.yaml",
+                    "rg -E -c goal docs/specs/x.yaml", "grep -ec goal docs/specs/x.yaml",
+                    "fgrep goal docs/specs/x.yaml",
                     "rg -c --json goal docs/specs/x.yaml", "rg -l --json goal docs/specs/x.yaml",
                     "rg --count --json goal docs/specs/x.yaml", "grep -l --format=%O goal docs/specs/x.yaml",
                     "rg -e --files docs/specs/x.yaml", "rg --glob --files goal docs/specs/x.yaml"):
@@ -860,7 +862,9 @@ def _self_test() -> int:
         for cmd in ("grep -c provenance docs/specs/x.yaml", "grep --include=*.yaml -l goal docs/specs/x.yaml",
                     "grep -r --ignore-case -l goal docs/specs/x.yaml", "grep -e goal -c docs/specs/x.yaml",
                     "rg -tyaml -l goal docs/specs/x.yaml", "rg --glob '*.yaml' -c goal docs/specs/x.yaml",
-                    "rg --count goal docs/specs/x.yaml", "grep -l -r goal docs/specs/x.yaml"):
+                    "rg --count goal docs/specs/x.yaml", "grep -l -r goal docs/specs/x.yaml",
+                    "grep -ce goal docs/specs/x.yaml", "rg -cr x goal docs/specs/x.yaml",
+                    "rg --files --sort path docs/specs", "rg --files --no-ignore-vcs docs/specs"):
             check("bash " + cmd + " is no read", decide(bash(cmd, t_none)), False)
         check("bash rg --files beside a cat still reads", decide(bash("rg --files docs; cat docs/specs/x.yaml", t_none)), True)
         # #934: metadata through a variable (live cd1/CDS/CB shape) is metadata, before and after.
