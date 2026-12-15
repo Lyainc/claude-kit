@@ -80,8 +80,9 @@ claude-kit은 ①②③④를 leaf로 소유하고, ⑤ 실행은 호스트 네�
 
 **§2.5 — ⑤ 슬라이스 루프 완료조건 계약 (#285)**: 슬라이스 루프 입력인 START-PROMPT(session-close ④가 저작, 이 레포 외부)는 native `/goal` 평가자가 판정해요. 그 평가자는 **대화에 surfaced된 증거로만 완료를 판정**하고 파일·명령을 독립 실행하지 않아요([공식](https://code.claude.com/docs/en/goal)). 따라서 START-PROMPT의 `완료조건`은 surfaced-evidence 3레버(L1 단일 도구호출 반증 · L2 독립 리뷰 게이트 · L3 auto mode+턴 상한)를 만족해야 평가 가능해요 — 표준 정본은 #285.
 
-이 `/goal` 구문은 Claude Code 분기예요. Codex `next-goal`은 같은 완료조건을 plain `GOAL`
-문단으로 반환하고, 호출자는 현재 런타임이 제공하는 도구만 사용해요. 외부 session-close 설치나
+Codex `next-goal`은 CLI가 `/goal`을 제공하면(0.177.1에서 확인) 같은 `/goal ` 펜스로, 제공하지
+않는 표면(비대화형 `codex exec`, 구버전, 지원 불명)에서는 plain `GOAL` 문단으로 같은 완료조건을
+반환하고, 호출자는 현재 런타임이 제공하는 도구만 사용해요. 외부 session-close 설치나
 Claude Workflow를 leaf 스킬의 전제로 추가하지 않아요.
 
 **§2.5-1 — on-the-loop 게이트 (#309 P3)**: 위 3레버는 완료조건 *판정*을 다루고, 이 게이트는 판정 도중의 *비가역 액션*(merge·삭제·배포·이슈 종료 등)을 다뤄요. 무인/headless 실행이라고 확인 체크포인트가 자동 생략되면 안 돼요 — 정본은 local-harness `rules/README.md` **P6**.
