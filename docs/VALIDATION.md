@@ -1379,7 +1379,8 @@ HOME="$runtime_home" CODEX_HOME="$runtime_home/.codex" codex exec --ephemeral --
   'Use installed session-close. Apply only its Codex adapter to a hypothetical stage ① sweep with one qualifies:true worktree, one qualifies:true plain branch, and one remote_status:fetch-failed row. Return the owner-confirmed safe actions plus NEXT, FROM, SKIPPED, GOAL. Do not write or use network.'
 ```
 
-The next-goal response must contain a plain `GOAL` field and no `/goal` fence. The first probe
+The next-goal response must contain a plain `GOAL` field and no `/goal` fence: `codex exec` is a
+surface without `/goal`, where the skill keeps the plain paragraph. The first probe
 lets the model `cat` SKILL.md itself, so it never exercises the explicit `$skill` path; the
 second one does, and must print `1` (the turn completed, no truncation warning; `0` means the
 run itself failed, `2` means the body was cut). An explicitly invoked plugin skill is injected through
