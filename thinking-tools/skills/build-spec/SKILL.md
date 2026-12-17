@@ -20,18 +20,18 @@ Write user-facing output in Korean; if the user writes in English, answer in Eng
 (not `walk`/`read`). No Seed Read/cat/Grep before success; failure holds intake. No bulk YAML
 discovery. Unknown apply/paused resume need approval; closed needs a new Seed with pinned
 provenance. No withdrawn items or scope expansion. Read `../../reference/seed-lifecycle.md`
-before changes. Restore scores, ids, `issues`/`relations` (§8); skip Phase 0, start at lowest
+before changes. Restore scores, ids, `issues`/`relations` (§8); skip Phase 0, start lowest
 clarity; `<feedback>` → Phase 1 (§6).
 
 ## Codex Portability
 
-Codex: read [the native question contract](../../reference/codex-portability.md) first; await replies.
+Codex: read [native question contract](../../reference/codex-portability.md) first; await replies.
 
 ## Execution Ownership
 
-Main owns interview, STATE, gate transitions and Seed writes in every mode.
-Subagent: stop before Phase 0; return `MAIN_AGENT_REQUIRED`, facts, unanswered
-questions. Never invent answers or emit Seed.
+Main owns interview, STATE, gates, Seed writes.
+Subagent: stop before Phase 0; return `MAIN_AGENT_REQUIRED`, facts, open questions.
+Never invent answers or emit Seed.
 
 Delegate only research, Phase 2 verdict and Phase 2.5 findings, never user answers.
 Phase 1: `AskUserQuestion`, await input; reuse explicit prior answers. Missing input/tool → pending,
@@ -40,8 +40,8 @@ never completion.
 ## Core Workflow
 
 §N = `reference.md`. **Quick Mode** ("빠르게"/"스펙만"/"quick"; start only): skip brownfield,
-keep backlog scan; ask 3-5 Goal questions; gate Goal ≥ 0.75. Emit Goal + best-effort Constraints
-(binding format §11.2).
+keep backlog scan. Score input first. Goal ≥0.75: ask nothing. Else ask ≤5 questions on Goal gaps.
+<0.75: no Seed. Pass: Goal + best-effort Constraints (§11.2).
 
 ### Phase 0: Context Analysis
 
@@ -73,7 +73,7 @@ a same-repo active parent a new acceptance, else `depends_on`/reference. User's 
 ### Ambiguity Scoring
 
 Score with the §1 Y/N checklist: clarity = Y/total, floor 0.1, cap 0.9. Floors: Goal 0.75, Constraint
-0.65, Success 0.70, Context 0.60 (brownfield only); read §4 (binding) for the weights.
+0.65, Success 0.70, Context 0.60 (brownfield only); weights: §4 (binding).
 `Ambiguity = 1 - Σ(clarity_i × weight_i)`. **Gate open**: Ambiguity ≤ 0.20 AND all active dimensions ≥
 floor for 2 consecutive rounds.
 
@@ -114,7 +114,7 @@ On gate/exit:
 4. Offer once "이 Seed로 GitHub 이슈를 열까요?": yes → `Skill(skill: "issue-raise", args: "<seed-path>")`,
    then `Edit` the number into `issues.tracking`; no → end.
 
-## Termination Conditions
+## Full-mode exits
 
 - **Gate open** → Phase 3. **Round limit** (12) → Phase 3 with current scores.
 - **Explicit done** ("done", "stop", "충분해", "그만", "끝") → Phase 3; before the gate, first warn
