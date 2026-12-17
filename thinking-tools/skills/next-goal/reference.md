@@ -3,7 +3,7 @@
 `SKILL.md` carries the selection and completion rules and cites a section here with `§Name` at each
 point that needs more. Two kinds of section:
 
-- **Binding** (read when `SKILL.md` points at it, before acting): Seed walk, Render, User switch,
+- **Binding** (read when `SKILL.md` points at it, before acting): Seed walk, Render, User switch, Output form, Source safety,
   Seed-following condition, plus the verbatim text under "Input contract detail", "Step detail",
   "Condition evidence" and "Delegation". They define record semantics, judgment fields, the switch
   procedure and the Seed clause the condition must carry.
@@ -222,6 +222,24 @@ requirements; closed reuse belongs in a newly approved Seed with pinned provenan
 id is not the current one, walk again first. A pick change never starts work, edits an issue,
 commits, or pushes by itself.
 
+## Output form
+
+Choose by the work, not by whether a machine check exists. A one-file fix, a short read-only
+review, or any task one ordinary session can finish gets a **plain start prompt**: one
+self-contained paragraph sent as the next session's first message, carrying the same scope, start
+gate, checks, protections, Git limits and stop points a condition would. Use a **goal** only when
+several turns of autonomous exploration are useful (competing hypotheses, a performance search),
+the end is auditable from the conversation and failure/switch exits exist. A goal's evaluator
+sees only the conversation and judges the condition every turn, so split it: the start prompt
+carries background, files and the execution recipe; the `/goal` condition keeps only what changes
+the meaning of success — scope, protections, authority limits, non-regression, required checks and
+the `or` exits. No pick, an unapproved or paused Seed, or a held source creates neither.
+A caller that still expects only the goal unit receives a start prompt in that unit's place.
+
+Claude Code: the start prompt is a plain fence without `/goal`; a goal follows it as below.
+Codex: a plain `START` paragraph, then for a goal the `/goal ` fence or plain `GOAL` paragraph.
+In session-close always use plain paragraphs, including `GOAL` even on a CLI with `/goal`.
+
 ## Condition evidence
 
 Abbreviation is optional and independent of source safety. Without a verified pointer, write one self-contained
@@ -273,15 +291,19 @@ The next session's source gate is:
    apply current lifecycle, eligibility, withdrawals and parent-impact gates.
 2. Compare the current Seed with the pinned tree, accounting for untracked files, or
    retrieve the issue's current body/state/`updatedAt` from the named repository.
-   If the source changed, closed, became unavailable or ineligible, hold requirement application
-   pending user confirmation. Never silently substitute old or latest requirements.
+   If the source closed, became ineligible, or changed the selected requirements, authority or
+   eligibility, hold requirement application pending user confirmation; show any other change
+   (wording, typo, unrelated sections) without holding. Retry a failed lookup once; if it still
+   fails or the change's impact cannot be judged, hold requirement application pending user
+   confirmation. Never silently substitute old or latest requirements.
 3. After these gates pass, print selected criteria verbatim from
    `seed-relations.py read <path> --json` or the verified issue body, then surface
    `git log <baseline>..HEAD` and relevant working-tree changes. A source version is not
    an implementation baseline unless separately verified.
 
-In the goal carry only one compact start clause: “시작 시 현재 metadata·원본/기준 버전을 확인하고
-변경·미확인·부적격이면 적용을 보류해 확인받는다. 통과하면 선택 요구 원문과 기준 이후 변경을
+In the goal carry only one compact start clause: “시작 시 현재 metadata·원본/기준 버전을 확인한다.
+선택 요구·권한·적격성에 영향을 주는 변경, 한 번 재조회 후에도 미확인, 영향 판단 불가, 부적격이면
+적용을 보류해 확인받고 그 밖의 변경은 표시만 한다. 통과하면 선택 요구 원문과 기준 이후 변경을
 대화에 출력한다.” Use only the applicable source checks; do not copy this numbered procedure
 into the goal. A source-less session still checks current work/ownership, without Seed gates.
 
@@ -371,6 +393,7 @@ requirement descriptions, actual traversal edges and abnormal diagnostics. This 
 never substitutes for the completion condition.
 
 
+A plain start prompt (§Output form) is its own plain fence before any goal.
 For a short pointer, place `/goal ` plus the paragraph in a separate plain three-backtick fence.
 For a full or still-long condition, first tell the user to type `/goal `, then provide a body-only
 fence to paste after that prefix. Never repeat `/goal` in that body. A caller owning report shape
@@ -398,7 +421,7 @@ SKIPPED  · telemetry 리포트 서식 정리 (테마가 달라 이 에픽과 �
 ```
 
 ```
-/goal <owner/repo#issue>@<observed updatedAt>의 <선택 범위>를 충족한다. 시작 시 원본 상태·버전을 재확인하고 변경/조회 실패면 적용을 보류해 확인받으며, 통과 시 요구 원문과 <baseline> 이후 변경을 대화에 출력한다. <검사 명령> exit 0을 보인다. <리뷰가 필요할 때만: <base> 대비 독립 요구사항 리뷰 1회, 실질 지적은 수정하거나 미해결로 보고(2라운드 상한)>. <사람 확인이 필요할 때만: 표본 N(선택 기준)으로 한정, 서브에이전트 판독 보고도 그 확인의 증거로 인정>. <보호·Git 권한 제한>을 지킨다. 다음 중 하나면 이 조건은 끝난다: 위 검사와 해당 리뷰 통과, 또는 12턴·리뷰 상한 도달, 또는 소유자 승인·사용자만 할 수 있는 조치만 남음, 또는 전제가 이미 해소됨, 또는 사용자가 이후 명시적으로 방향을 바꾸거나 취소함. 통과 외의 출구는 미충족 항목·사유·재개 지점을 보고하고 완료라 주장하지 않으며, 새 도구 호출 없이 같은 상태를 다시 보고하지 않는다.
+/goal <owner/repo#issue>@<observed updatedAt>의 <선택 범위>를 충족한다. 시작 시 원본 상태·버전을 재확인하고 요구·권한·적격성 영향 변경이나 재조회 후 실패면 적용을 보류해 확인받으며, 통과 시 요구 원문과 <baseline> 이후 변경을 대화에 출력한다. <검사 명령> exit 0을 보인다. <리뷰가 필요할 때만: <base> 대비 독립 요구사항 리뷰 1회, 실질 지적은 수정하거나 미해결로 보고(2라운드 상한)>. <사람 확인이 필요할 때만: 표본 N(선택 기준)으로 한정, 서브에이전트 판독 보고도 그 확인의 증거로 인정>. <보호·Git 권한 제한>을 지킨다. 다음 중 하나면 이 조건은 끝난다: 위 검사와 해당 리뷰 통과, 또는 12턴·리뷰 상한 도달, 또는 소유자 승인·사용자만 할 수 있는 조치만 남음, 또는 전제가 이미 해소됨, 또는 사용자가 이후 명시적으로 방향을 바꾸거나 취소함. 통과 외의 출구는 미충족 항목·사유·재개 지점을 보고하고 완료라 주장하지 않으며, 새 도구 호출 없이 같은 상태를 다시 보고하지 않는다.
 ```
 
 ## Reference links and Rules (original wording)
@@ -473,7 +496,7 @@ the runtime rules below. Nothing follows the condition.
 
 Codex Portability:
 
-Render the three pick fields (and `TRACE` when rendered), then the condition. Codex CLI
+Render the pick fields and any `TRACE`, then follow §Output form. For a direct goal, Codex CLI
 0.177.1 lists `goals` as a stable enabled feature and documents `/goal <objective>`, `edit`,
 `pause`, `resume` and `clear` (observed 2026-12-12); there, use the same `/goal ` fence and
 4,000-character limit as Claude Code. Where the surface does not offer `/goal` (non-interactive

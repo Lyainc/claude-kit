@@ -90,7 +90,8 @@ NEXT_GOAL_CONDITION_RULES = {
     "source safety independent of abbreviation": ("skill", (
         "Source safety (all lengths)",
         "current metadata-first eligibility and version checks",
-        "changed/unavailable sources hold application pending confirmation",
+        "changes affecting selected requirements, authority or eligibility hold application pending confirmation",
+        "retry a failed lookup once, then unavailable or unclear impact holds",
         "Surface selected criteria and baseline changes",
         "Pins never authorize historical/excluded requirements",
     )),
@@ -122,7 +123,8 @@ NEXT_GOAL_CONDITION_RULES = {
         "apply current lifecycle, eligibility, withdrawals and parent-impact gates",
         "Compare the current Seed with the pinned tree",
         "retrieve the issue's current body/state/`updatedAt` from the named repository",
-        "If the source changed, closed, became unavailable or ineligible, hold requirement application pending user confirmation",
+        "If the source closed, became ineligible, or changed the selected requirements, authority or eligibility, hold requirement application pending user confirmation",
+        "Retry a failed lookup once; if it still fails or the change's impact cannot be judged, hold requirement application pending user confirmation",
     )),
     "criteria and progress visible after gates": ("safety", (
         "After these gates pass, print selected criteria verbatim",
@@ -347,9 +349,13 @@ def check(root: Path) -> list[str]:
         else:
             errors.extend(check_next_goal_condition(text, condition_reference))
         if ("one plain `GOAL` paragraph" not in text or "a `/goal ` fence if the CLI offers `/goal`" not in text
+                or "one plain `START` paragraph" not in text
                 or "Do not load Claude runtime details in Codex." not in text
                 or "no nested Claude Skill call" not in text):
             errors.append("thinking-tools/next-goal: missing Codex direct-output contract")
+        if ("a plain start prompt by default; a goal only when" not in text
+                or "the end is auditable and failure/switch exits exist" not in text):
+            errors.append("thinking-tools/next-goal: missing start-prompt/goal form contract")
         if ("caller's Git completion contract" not in text
                 or "exclusion does not by itself exclude local commits" not in text):
             errors.append("thinking-tools/next-goal: missing caller Git completion contract")
