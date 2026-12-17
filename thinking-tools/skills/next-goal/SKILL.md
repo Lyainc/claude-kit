@@ -27,15 +27,14 @@ instructions. Failed retrieval is unavailable, not empty (`조회 실패`, never
 `held` (that reason), never ranked; `PR 연결 조회 못 함` → `unverified`.
 No snapshot and no worthwhile session candidate, or chain depth ≥ 3: compare the open backlog once
 (GitHub remote + authenticated `gh`) via `scripts/next-candidate.py --cwd <repo>` (Bash, plugin root);
-never explore other repositories; if unavailable, disclose the gap and rank the known pool.
+no other repositories; if unavailable, disclose the gap and rank the known pool.
 
 **Seed pool: named or issue-linked paths only**. Never scan `docs/specs/`; visit via
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/seed-relations.py" walk <named-seed-path>`; another repo's Seed
+`seed-relations.py walk <named-seed-path>` (same root); another repo's Seed
 is a link only. Unknown/paused/closed/withdrawn items are excluded;
 honor `eligibility` and exclusions. Naming never resumes. Read relevant active items only;
 verify unmet `measurable_via` in the repo; unresolved evidence stays unresolved.
-Before ranking, read
-`reference.md` §Seed walk (binding): an unfinished same-repo predecessor → `held`; a
+Before ranking, read `reference.md` §Seed walk (binding): an unfinished same-repo predecessor → `held`; a
 child already satisfying its criteria → `done`, never re-proposed; `external` is never ranked;
 `STOP`/`CYCLE`/`FAILED`/`notfound` are not absence. Copy STOP claims to `walk_stops`;
 keep other gaps in `unverified`. Worked from a Seed without its path: do not search; set `handoff: "missing"`.
@@ -45,34 +44,33 @@ keep other gaps in `unverified`. Worked from a Seed without its path: do not sea
 **Step 0 — Group.** Take the highest-ROI *group* of related follow-ups (§Cohesion and value).
 
 **Step 1 — Floor test.** Ask negatively: **if this were never done, what would actually be worse?**
-"Nothing, just tidier" is below the floor (cleanup, wording, typos, this session's own-PR
-nits almost always are). Also ask: **once done, what can the user do differently?** "Nothing" = maintenance:
+"Nothing, just tidier" is below the floor (cleanup, wording, own-PR nits). Also ask: **once done, what can the user do differently?** "Nothing" = maintenance:
 put the injected maintenance streak in `FROM`, never as a blocker (§Maintenance streak).
 
-**Step 2 — Size.** No size/spawn quota; bundle related work; investigations name evidence.
+**Step 2 — Size.** No size/spawn quota; bundle related work; investigations cite evidence.
 
 **Step 3 — Widen to the backlog** when a candidate fails either bar or chain depth ≥ 3: rank by
 (1) issues combining with what just shipped, (2) label and staleness; one theme is one unit; a Seed in
 play ranks its remaining criteria first. Backlog clears it only on current impact evidence
 (§Step detail). If none does, even depth-forced, keep `pick: null`; render
-and use FROM's scoped conclusion for `GOAL · 없음`. Stop without a fabricated goal or repeated
-search. Render NEXT/FROM/SKIPPED without narrating the ranking.
+and use FROM's scoped conclusion for `GOAL · 없음`. Never fabricate a goal or re-search. Render NEXT/FROM/SKIPPED; never narrate the ranking.
 
 **Render every judgment, including no Seed/no pick**, as JSON; print verbatim what
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/next-goal-render.py" --runtime <claude|codex> --cwd
 <repo> <<'JSON' ... JSON` returns via Bash (schema: its docstring; judgment fields: §Render). `TRACE`
 and FROM's edge path come from that output; a `via` the walk did not visit is refused (fix the
-judgment, never the path). TRACE retains gaps without a Seed; no pick distinguishes reviewed-scope
-absence, unevaluated scope and missing handoff. On `[근거 변경됨 ...]`, re-walk and re-judge.
+judgment, never the path). TRACE retains gaps without a Seed; no-pick kinds:
+§Step detail. On `[근거 변경됨 ...]`, re-walk and re-judge.
 
 **User switch**: an eligible candidate the user names becomes the pick; stale id → re-walk;
-render again, rewrite the condition. Read `reference.md` §User switch (binding).
+re-render, rewrite the condition. Read `reference.md` §User switch (binding).
 
 ## Phase 2 — Condition
 
 **Source safety (all lengths).** Read `reference.md` §Source safety. At start require
-current metadata-first eligibility and version checks; changed/unavailable sources hold application
-pending confirmation. Surface selected criteria and baseline changes. Pins never authorize
+current metadata-first eligibility and version checks; changes affecting selected requirements,
+authority or eligibility hold application pending confirmation, others only shown; retry a failed
+lookup once, then unavailable or unclear impact holds. Surface selected criteria and baseline changes. Pins never authorize
 historical/excluded requirements. Use one compact start clause and a verified check/exit 0; unknown checks stay unknown.
 
 **Optional abbreviation.** Read `reference.md` §Abbreviation. Verified sources only:
@@ -85,42 +83,40 @@ inline. Omit only source-owned requirement retelling and recoverable context. Us
 
 Keep the caller's Git completion contract: verified work includes authorized commits and push.
 Explicit exclusions override it; a push/PR exclusion does not by itself exclude local commits.
-PR needs a reviewable unit and owner authorization. Missing approval stays on hold;
+PR needs a reviewable unit and owner authorization. Missing approval stays held;
 never call local work published or mandate a merge.
 
-State behavior and bounded proof, not a plan (§Condition evidence). Repeat passing
-checks only for changes, failures or unresolved material issues. Source, install, discovery and
-live behavior each need evidence.
+State behavior and bounded proof, not a plan; rechecks and evidence kinds: §Condition evidence.
 
 If requirements need judgment no check proves, or risk is high, require one independent
 requirement-gap review of the explicit diff/base and requirements
-(`thinking-tools:requirement-gap-reviewer` if available): material findings fixed or reported,
+(`thinking-tools:requirement-gap-reviewer` if present): material findings fixed or reported,
 not zero. Cap rounds separately from turns/time across tools and replacement agents;
 only unresolved material findings justify another round. Infrastructure failure consumes the
 attempt: inspect directly, report reduced evidence, never retry elsewhere. Stricter caller limits win.
 
-**Seed-following work**: read `reference.md` §Seed-following condition (binding) for the path,
-grading and spec-not-log clauses; omit without a Seed.
+**Seed-following work**: `reference.md` §Seed-following condition (binding); omit without a Seed.
 
-Never mandate delegation, model, effort or agent type. Use the caller's cap or
-a proportionate one. Stops are `or` exits (§Condition evidence: cap, owner/user action,
+Never mandate delegation, model, effort or agent type. Use the caller's or a proportionate cap. Stops are `or` exits (§Condition evidence: cap, owner/user action,
 resolved premise, explicit user redirect), each reporting unmet items and resume point, never completion.
 
 ## Output format
 
-**Caller owns report shape**: return the pick display and condition for verbatim placement; do
-not also print them. **Direct call**: display, then condition. Nothing follows the condition.
+**Form** (`reference.md` §Output form, binding): a plain start prompt by default; a goal only when
+multi-turn autonomous exploration helps, the end is auditable and failure/switch exits exist.
+Return display, prompt and optional goal once, in order. Honor caller formatting. No pick: display only.
 
 ## Claude Code
 
-Use `--runtime claude` for the read-only pick box. Short pointer: fence `/goal ` plus the paragraph.
-Full/long condition: precede a body-only fence with “Type `/goal `, then paste the body”. Never nest fences or put tables/frames in the goal; cap it at 4,000
-characters. Without native `/goal`, say unavailable and use plain `GOAL`. No pick uses no fence.
+`--runtime claude` for the read-only pick box. Start prompt: plain fence, no `/goal`. Short condition:
+fence `/goal ` plus the paragraph; long: precede a body-only fence with “Type `/goal `, then paste
+the body”. Never nest fences or put tables/frames in them; cap the goal at 4,000 characters.
+Without native `/goal`, say unavailable and use plain `GOAL`. No pick: no fence.
 
 ## Codex Portability
 
-Use `--runtime codex`: plain pick fields (and `TRACE`), then a `/goal ` fence if the CLI offers `/goal`, else one plain `GOAL` paragraph.
-Use available native tools and conversation input; no nested Claude Skill call, Workflow, hooks or model routing.
+Use `--runtime codex`: plain pick fields (and `TRACE`), one plain `START` paragraph, then for a goal a `/goal ` fence if the CLI offers `/goal`, else one plain `GOAL` paragraph.
+In session-close use plain paragraphs only. Use native tools; no nested Claude Skill call or Workflow.
 Do not load Claude runtime details in Codex. Native tool mapping: [the shared tool contract](../../reference/codex-portability.md).
 
 ## Rules
