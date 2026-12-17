@@ -37,7 +37,7 @@ claude-kit은 이걸 *도구*로 만들어요. **사고**(`thinking-tools`)로 �
 | 모호한 생각을 문서·스펙으로 정리할 때 | `doc-concretize` · `build-spec` |
 | 다 쓴 문서를 다듬고 싶을 때 | `doc-polish` |
 | 한 줄로 GitHub 이슈 열고 싶을 때 | `issue-raise` — 인터뷰 없이 이슈 저작 |
-| 다음 세션에서 뭘 할지, 어떤 조건으로 끝낼지 정할 때 | `next-goal` — 완료조건을 `/goal`-평가 가능한 문단으로 |
+| 다음 세션에서 뭘 할지, 어떤 조건으로 끝낼지 정할 때 | `next-goal` — 기본은 일반 시작문, 여러 턴 자율 탐색이 필요할 때만 `/goal` 완료조건을 덧붙여요 |
 
 `thinking-facilitator` 에이전트가 요청을 분석해 알맞은 스킬로 자동 안내해요.
 
