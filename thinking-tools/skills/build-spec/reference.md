@@ -366,8 +366,8 @@ SKILL.md compresses these passages and cites this section where more is needed. 
 Compressed interview for time-constrained use:
 
 1. **Phase 0**: context analysis only (skip brownfield detection) — **but the backlog scan still runs** (#489). It is one deterministic shell call with zero LLM cost, and the failure it prevents (writing a spec that reverses a decision already closed as COMPLETED) is exactly the one a hurried session makes. Record the result in `context.backlog_scan` as in full mode.
-2. **Phase 1**: 3-5 questions targeting Goal dimension only
-3. **Phase 2**: gate check on Goal dimension (floor 0.75)
+2. **Phase 1**: score the Goal dimension from the given input first. ≥ 0.75 → zero additional questions. Below → ask only about the missing Goal information, at most 5 questions (Goal dimension only)
+3. **Phase 2**: gate check on Goal dimension (floor 0.75). Never pass Quick Mode below 0.75: if still below after 5 questions, report pending/not passed, no Seed
 4. **Phase 3**: emit abbreviated Seed (Goal + best-effort Constraints)
 
 Quick Mode output format:
