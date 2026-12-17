@@ -97,50 +97,73 @@ SEARCH_OPTS = {"grep": _GREP, "egrep": _GREP, "fgrep": _GREP,
                    frozenset({"--files-with-matches", "--files-without-match", "--count", "--quiet", "--files"}))}
 
 
-def name_only_search(first: str, words: list[str]) -> bool:
-    """True when a grep/rg run prints only file names, counts or nothing (never Seed text)."""
-    opts = SEARCH_OPTS.get(first)
-    if opts is None:
-        return False
-    only, boolean, value_short, value_long, free_long, only_long = opts
-    skip = found_any = False
+def _script_operands(words: list[str]) -> list[str]:
+    """Keep sed/awk's existing script handling separate from grep/rg option arity."""
+    need_script, skip = True, False
+    paths = []
+    for w in words[1:]:
+        if skip:
+            skip = False
+        elif w.startswith("-") and w != "-":
+            if w in ("--regexp", "--file") or re.fullmatch(r"-[A-Za-z]*[ef]", w):
+                skip, need_script = True, False
+            elif w.startswith(("--regexp=", "--file=")):
+                need_script = False
+        elif need_script:
+            need_script = False
+        else:
+            paths.append(w)
+    return paths
+
+
+def parse_search(first: str, words: list[str]) -> tuple[bool, list[str]]:
+    """Read one command's arguments with its tool's option table (the single owner of option arity).
+    Returns (name_only, operands). name_only: a grep/rg run prints only file names, counts or
+    nothing (never Seed text); an unknown option fails closed to False. operands: the non-option words
+    a run reads (a `-A 3` or `-e`/`-f` value is not one; a search command's first operand is its
+    pattern unless -e/-f/--regexp/--file supplied it). An unknown option still yields
+    operands: the read check stays conservative while name_only fails closed."""
+    only, boolean, value_short, value_long, free_long, only_long = SEARCH_OPTS[first]
+    skip = found_any = via = False
+    clean = True
+    operands: list[str] = []
     # Scan every option, not just up to the first name-only flag: a later output option
     # (`rg -c --json`, ugrep `-l --format=%O`) prints bodies again. Unknown ones fail closed.
-    for w in words[1:]:
+    for n, w in enumerate(words[1:], 1):
         if skip:  # the value of the previous option, whatever it looks like (-e -c)
             skip = False
             continue
         if w == "--":
+            operands += words[n + 1:]
             break
-        if w == "--files" and first == "rg":
-            return True  # a listing reads no body whatever follows; an unknown option before it already failed closed
+        if w == "--files" and first == "rg" and clean:
+            return True, []  # a listing reads no body whatever follows; an unknown option before it already failed closed
         if w in only_long:
             found_any = True
-            continue
-        if w.startswith("--"):
+        elif w.startswith("--"):
             name = w.split("=", 1)[0]
+            via = via or name in ("--regexp", "--file")
             if name in value_long:
                 skip = "=" not in w
             elif name not in free_long or "=" in w:
-                return False  # unknown long option: may take the next word or print bodies
-            continue
-        if not w.startswith("-") or w == "-":
-            continue  # pattern or path
-        found = False
-        for i, c in enumerate(w[1:]):
-            if c in only:
-                found = True
-            elif c in value_short:
-                skip = i == len(w) - 2  # -e alone takes the next word; -tyaml carries its value
-                break  # letters after a value letter are its value, not flags (-ec); those before count (-ce)
-            elif c not in boolean:
-                return False  # unknown short option
-        found_any = found_any or found
-    return found_any
+                clean = False  # unknown long option: may take the next word or print bodies
+        elif not w.startswith("-") or w == "-":
+            operands.append(w)
+        else:
+            for i, c in enumerate(w[1:]):
+                if c in only:
+                    found_any = True
+                elif c in value_short:
+                    skip = i == len(w) - 2  # -e alone takes the next word; -tyaml carries its value
+                    via = via or c in "ef"
+                    break  # letters after a value letter are its value, not flags (-ec); those before count (-ce)
+                elif c not in boolean:
+                    clean = False  # unknown short option
+    if clean and not via:
+        operands = operands[1:]  # the first non-option argument is the pattern/script
+    return clean and found_any, operands
 
 
-PATTERN_CMDS = {"grep", "egrep", "fgrep", "rg", "sed", "awk"}  # first non-option argument is a pattern/script
-PATTERN_OPT = re.compile(r"-[A-Za-z]*[ef]$")  # short option cluster ending in -e/-f takes a value
 VAR_REF = re.compile(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))")
 # A plain template read may print it with these programs; anything else is not a template read.
 # None of them can run a command from its arguments (awk `system()`, sed `e`, rg `--pre` can).
@@ -285,40 +308,47 @@ def _reads_only_template(command: str, out: str) -> bool:
     prog = os.path.basename(words[0]) if words else ""
     if prog not in TEMPLATE_READERS:
         return False
-    need_script, skip_next, paths = prog in PATTERN_CMDS, False, []
-    for w in words[1:]:
-        is_template = w.endswith(TEMPLATE_PATH)
-        if not is_template and (".yaml" in w or ".yml" in w):  # may be a read (`sed 'r x.yaml'`, --file=)
-            return False
-        if skip_next:  # the value of -e/-f/--regexp
-            skip_next = False
-            if prog == "sed" and not SAFE_SED.fullmatch(w):
-                return False
-            continue
-        if is_template:
-            paths.append(w)
-            continue
-        if FD_REDIRECT.match(w) or COUNT.match(w):
-            continue
-        if w.startswith("-") and w != "-":
-            if prog == "sed":  # only known-inert flags; an attached or abbreviated script is not inspected
+    if any((".yaml" in w or ".yml" in w) and not w.endswith(TEMPLATE_PATH) for w in words[1:]):
+        return False  # may be a read (`sed 'r x.yaml'`, --file=)
+    if prog == "sed":  # only known-inert flags; an attached or abbreviated script is not inspected
+        need_script, skip_next, paths = True, False, []
+        for w in words[1:]:
+            if skip_next:  # the value of -e
+                skip_next = False
+                if not SAFE_SED.fullmatch(w):
+                    return False
+            elif w.endswith(TEMPLATE_PATH):
+                paths.append(w)
+            elif FD_REDIRECT.match(w) or COUNT.match(w):
+                continue
+            elif w.startswith("-") and w != "-":
                 if w in ("-e", "--expression"):
                     skip_next = True
                 elif w not in SED_FLAGS:
                     return False
-                continue
-            if prog in PATTERN_CMDS and (w in ("--regexp", "--file") or PATTERN_OPT.match(w)):
-                skip_next, need_script = True, False
-            elif w.startswith(("--regexp=", "--file=")):
+            elif need_script and SAFE_SED.fullmatch(w):  # the script word may run or read (`e`, `r`)
                 need_script = False
-            continue
-        if need_script:  # grep's pattern is inert; sed's script may run or read (`e`, `r`)
-            need_script = False
-            if prog == "sed" and not SAFE_SED.fullmatch(w):
-                return False
-            continue
-        return False  # another path (or `-` for stdin)
+            else:
+                return False  # another path (or `-` for stdin)
+    else:
+        if prog in SEARCH_OPTS:
+            _, ops = parse_search(prog, words)
+        else:
+            ops = [w for w in words[1:] if w == "-" or not w.startswith("-")]
+        paths = [w for w in ops if w.endswith(TEMPLATE_PATH)]
+        if not all(w in paths or FD_REDIRECT.match(w) or COUNT.match(w) for w in ops):
+            return False  # another path (or `-` for stdin)
     return bool(paths) and len(SEED_KEYS[1].findall(out)) <= 1
+
+
+def _unredirected(words: list[str]) -> list[str]:
+    """Drop redirect operators and their targets: a redirect target is written, not read."""
+    out, prev = [], ""
+    for w in words:
+        if not (prev in (">", ">>") or w.startswith(">")):
+            out.append(w)
+        prev = w
+    return out
 
 
 def bash_candidates(command: str, cwd: str) -> list[str]:
@@ -347,27 +377,16 @@ def bash_candidates(command: str, cwd: str) -> list[str]:
         if first not in READERS or (first == "sed" and any(
                 w.startswith("--in-place") or SED_INPLACE.match(w) for w in words[1:])):
             continue
-        if name_only_search(first, words):
-            continue  # names/counts/nothing only; never prints Seed text
-        prev = ""
-        need_pattern, skip_next = first in PATTERN_CMDS, False
-        for w in words[1:]:
-            target, prev = prev in (">", ">>") or w.startswith(">"), w
-            if target:  # a redirect target is written, not read
+        args = _unredirected(words)
+        if first in SEARCH_OPTS:
+            name_only, operands = parse_search(first, args)
+            if name_only:
                 continue
-            if skip_next:  # the value of -e/-f/--regexp is a pattern or script file, not a read path
-                skip_next = False
-                continue
-            if need_pattern or first in PATTERN_CMDS:
-                if w.startswith("-") and w != "-":
-                    if w in ("--regexp", "--file") or PATTERN_OPT.match(w):
-                        skip_next, need_pattern = True, False
-                    elif w.startswith(("--regexp=", "--file=")):
-                        need_pattern = False
-                    continue
-                if need_pattern:  # the first non-option argument is the pattern/script
-                    need_pattern = False
-                    continue
+        elif first in ("sed", "awk"):
+            operands = _script_operands(args)
+        else:
+            operands = args[1:]
+        for w in operands:
             has_glob = any(c in w for c in GLOB_CHARS)
             if not has_glob and not w.endswith((".yaml", ".yml")):
                 continue
@@ -866,6 +885,16 @@ def _self_test() -> int:
                     "grep -ce goal docs/specs/x.yaml", "rg -cr x goal docs/specs/x.yaml",
                     "rg --files --sort path docs/specs", "rg --files --no-ignore-vcs docs/specs"):
             check("bash " + cmd + " is no read", decide(bash(cmd, t_none)), False)
+        # #969: one option table decides what a `-e`/`-A` value is, so the operands are the real paths.
+        for cmd in ("grep -ec docs/specs/x.yaml", "grep -A 3 goal docs/specs/x.yaml", "grep -m 1 goal docs/specs/x.yaml",
+                    "grep --include '*.md' goal docs/specs/x.yaml", "rg -g '*.md' goal docs/specs/x.yaml",
+                    "grep --regexp=goal docs/specs/x.yaml", "grep -f pats.txt docs/specs/x.yaml", "egrep -n goal docs/specs/x.yaml",
+                    "rg --unknown --files docs/specs/x.yaml"):
+            check("bash " + cmd + " reads the file", decide(bash(cmd, t_none)), True)
+        for cmd in ("grep -A 3 docs/specs/x.yaml README.md", "grep -A 3 docs/specs/x.yaml", "grep -m1 docs/specs/x.yaml README.md",
+                    "rg -g '*.md' docs/specs/x.yaml README.md", "grep --after-context 3 docs/specs/x.yaml README.md",
+                    "grep -nA3 docs/specs/x.yaml README.md", "grep -f docs/specs/x.yaml README.md"):
+            check("bash " + cmd + " has the Seed name as pattern or option value", decide(bash(cmd, t_none)), False)
         check("bash rg --files beside a cat still reads", decide(bash("rg --files docs; cat docs/specs/x.yaml", t_none)), True)
         # #934: metadata through a variable (live cd1/CDS/CB shape) is metadata, before and after.
         check("bash metadata loop through $S is not denied", decide(bash(
