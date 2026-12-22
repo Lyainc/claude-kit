@@ -120,9 +120,10 @@ python3 scripts/check-effort-field.py
 # #648's issue body). #648 originally mandated the same key on */skills/*/SKILL.md too;
 # #751 measured on Opus 5 / Sonnet 5 that a SKILL.md effort: differing from session ambient
 # regenerated the whole main-context messages cache, so the skill side of this guard was
-# dropped. #770 narrowed it: Opus/Sonnet 5.5 on a Claude subscription or Anthropic API key
-# keep the cache across an effort change; Bedrock, Google Cloud Agent Platform, the Claude
-# apps gateway, CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS and HIPAA are the exceptions.
+# dropped. #770 narrowed it: Fable 5.1+, Opus/Sonnet 5.5+ and Haiku 5.5 keep the cache
+# across an effort change (on Bedrock, Google Cloud Agent Platform and the Claude apps
+# gateway from Claude Code 2.1.347); CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS and HIPAA are
+# the only exceptions.
 # check-skill-token-budget.py reports (never blocks) a skill that sets one; agents are
 # exempt in every environment — a subagent's own context never touches the main cache.
 python3 scripts/check-agent-nonresponse-clause.py --self-test
