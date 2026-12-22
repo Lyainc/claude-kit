@@ -141,6 +141,9 @@ def validate(j):
             _need_str(a, k, where)
         if a.get("decision") not in DECISIONS:
             raise Refused(f"{where}.decision: {' | '.join(DECISIONS)} 중 하나여야 해요")
+        if (a["decision"] == "here" and _is_seed_via(a["via"])
+                and (not isinstance(a.get("targets"), list) or not a["targets"])):
+            raise Refused(f"{where}.targets: Seed here에는 적용할 targets가 필요해요")
     if not isinstance(j.get("unverified", []), list):
         raise Refused("unverified: 목록이어야 해요")
     j["unverified"] = [_need_str({"text": u}, "text", f"unverified[{i}]")
@@ -192,9 +195,9 @@ def _check_vias(j, nodes):
                           f"탐색하지 않은 경로는 적지 않아요")
         external = node.get("status", "").startswith("external")
         actionable = c is pick or c.get("decision") == "here"
-        if actionable and external:
-            raise Refused(f"'{c['title']}': 다른 레포 Seed는 여기서 판정하지 않아요 (pick 불가)")
         if actionable:
+            if external:
+                raise Refused(f"'{c['title']}': 다른 레포 Seed는 여기서 판정하지 않아요")
             eligibility = node.get("eligibility")
             if not isinstance(eligibility, dict):
                 raise Refused(f"'{c['title']}': {via} 후보 자격 미확인 — 다시 탐색하고 검토해 주세요")
@@ -205,8 +208,6 @@ def _check_vias(j, nodes):
                     or any(not isinstance(i, str) for i in excluded)):
                 reason = eligibility.get("reason") or "후보 자격 미확인"
                 raise Refused(f"'{c['title']}': {via}는 후보로 고를 수 없어요 — {reason}")
-            if c is not pick and (not isinstance(c.get("targets"), list) or not c["targets"]):
-                raise Refused("Seed here에는 적용할 targets가 필요해요")
             for target in c.get("targets", []):
                 if isinstance(target, str) and target.strip() in excluded:
                     raise Refused(f"target {target}: {via}의 제외된 항목은 후보로 고를 수 없어요")
@@ -236,7 +237,7 @@ def _render_targets(rel, via, node, targets):
     out = []
     for t in targets:
         if not isinstance(t, str) or not t.strip():
-            raise Refused("pick.targets: 비어 있지 않은 문자열 목록이어야 해요")
+            raise Refused(f"{via}의 targets: 비어 있지 않은 문자열 목록이어야 해요")
         t = t.strip()
         if t not in defined:
             twin = next((i for i in defined if rel.canonical_id(i) == rel.canonical_id(t)), None)
@@ -250,10 +251,14 @@ def _render_targets(rel, via, node, targets):
     return out
 
 
+def _has_here(j):
+    return any(a["decision"] == "here" for a in j.get("alternatives", []))
+
+
 def _next_line(j):
     if j.get("pick"):
         return j["pick"]["title"]
-    if any(a["decision"] == "here" for a in j.get("alternatives", [])):
+    if _has_here(j):
         return "이번 세션에서 처리할지 확인"
     return "없음"
 
@@ -265,7 +270,7 @@ def _from_line(j, nodes, rel, incomplete):
             return "Seed 경로를 넘겨받지 못해 Seed 후보는 확인 못 함"
         if incomplete:
             return "선택 없음 — 미평가 영역이 남아 후보 부재는 확정 못 함"
-        if any(a["decision"] == "here" for a in j.get("alternatives", [])):
+        if _has_here(j):
             return "새 세션 없이 처리할 수 있는 후속이 있어요"
         return "없음 — 검토한 범위 안에 가치 있는 후속 후보가 없어요"
     via = pick["via"]

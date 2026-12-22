@@ -47,7 +47,8 @@ is insufficient. Unknown impact → `unverified`; no loss (wording, tidying) →
 Keep maintenance streak in FROM, never a blocker.
 
 **Why a new session?** Require `pick.session_reason`: substantial unresolved investigation
-or design, a real wait, or unrelated context. Useful work easily finished here → `here`
+or design, a real wait, unrelated context or an explicit request for a separate session.
+That request satisfies only this test. Useful work easily finished here otherwise → `here`
 in alternatives; offer it, never start it. No size quota. Never widen to replace a `here`.
 
 Widen only per §Step detail. If nothing merits a new session, keep `pick: null`:
@@ -102,7 +103,8 @@ resolved premise, explicit user redirect), each reporting unmet items and resume
 
 **Form** (`reference.md` §Output form, binding): a plain start prompt by default; a goal only when
 multi-turn autonomous exploration helps, the end is auditable and failure/switch exits exist.
-Return display, prompt and optional goal once, in order. Honor caller formatting. No pick: display only.
+Return display, prompt and optional goal once, in order. Honor caller formatting.
+No pick: end the display with scoped `GOAL · 없음` (§Step detail), no prompt or goal.
 
 ## Claude Code
 
