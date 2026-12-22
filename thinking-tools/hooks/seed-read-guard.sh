@@ -3,8 +3,10 @@
 # Claude registers it in .claude-plugin/plugin.json; Codex (Bash only) in hooks/codex-hooks.json,
 # where it runs only once the user trusts the hook.
 #
-# Denies a Read/cat of a build-spec Seed body until `seed-relations.py metadata` ran for that
-# Seed in the same transcript (reference/seed-lifecycle.md §발견과 소비). A direct read bypasses
+# Puts `seed-relations.py metadata` before a Read/cat of a build-spec Seed body that has none in the
+# same transcript (reference/seed-lifecycle.md §발견과 소비). With `--inject` (Claude's registration)
+# it runs the metadata itself and attaches it as additionalContext, leaving the permission decision
+# alone, and denies only when that run fails. Without it (Codex) it denies until metadata ran. A direct read bypasses
 # that contract, and the Seed's own header cannot enforce it because the header is only visible
 # after the body is read. At most one deny per Seed per transcript, zero when metadata already ran.
 # Bash detection is heuristic (reader commands, cd tracking, glob expansion) and never claims to
@@ -34,6 +36,11 @@ case "$target" in
   *.yaml*|*.yml*|*specs*|*\**|*\?*|*\[*) ;;
   *) exit 0 ;;
 esac
+
+if [ "${1:-}" = "--inject" ]; then
+  printf '%s' "$payload" | python3 "${CLAUDE_PLUGIN_ROOT}/scripts/seed-read-check.py" --inject 2>/dev/null
+  exit 0
+fi
 
 reason=$(printf '%s' "$payload" | python3 "${CLAUDE_PLUGIN_ROOT}/scripts/seed-read-check.py" 2>/dev/null || true)
 [ -z "$reason" ] && exit 0

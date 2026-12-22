@@ -83,13 +83,13 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/seed-read-guard.sh",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/seed-read-guard.sh --inject",
             "timeout": 5,
             "if": "Read(**/*.yaml)"
           },
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/seed-read-guard.sh",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/seed-read-guard.sh --inject",
             "timeout": 5,
             "if": "Read(**/*.yml)"
           }
@@ -100,7 +100,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/seed-read-guard.sh",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/seed-read-guard.sh --inject",
             "timeout": 5
           }
         ]
@@ -112,7 +112,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/seed-read-output-guard.sh",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/seed-read-output-guard.sh --inject",
             "timeout": 10
           }
         ]

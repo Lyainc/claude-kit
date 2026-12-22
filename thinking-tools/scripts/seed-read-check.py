@@ -8,12 +8,18 @@ Denies (once per Seed per transcript) a Read/cat of a build-spec Seed body when
 one-line deny reason or nothing. Always exits 0: any exception, unparseable input or unreadable
 file fails open. Bash detection is a heuristic and never claims to block every read.
 
+With `--inject` (Claude only) it runs that metadata itself and prints hook JSON whose
+additionalContext carries the result, so the read goes on without a round trip. It never answers the
+permission question, and prints the same deny when any metadata run fails. The transcript keeps the
+injection as a hook attachment, which counts as a metadata call for later reads.
+
 The `--post` mode covers what the static PreToolUse check cannot see (a read built by command
 substitution such as `cat $(git ls-files docs)`): it inspects the Bash tool OUTPUT for a Seed body
 signature and, when the transcript shows no metadata for the Seed(s) (or the Seed cannot be
 identified), prints feedback telling the model not to apply the body. Still a heuristic.
 
     echo '<payload json>' | seed-read-check.py
+    echo '<payload json>' | seed-read-check.py --inject
     echo '<PostToolUse payload json>' | seed-read-check.py --post
     seed-read-check.py --self-test
 """
@@ -27,8 +33,10 @@ import os
 import re
 import shlex
 import shutil
+import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import unquote, urlparse
@@ -49,6 +57,10 @@ ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 MARKER = "Seed 본문을 읽기 전에"
 LAUNCHERS = {"uv", "run", "bun", "env", "exec", "sh", "bash", "do", "then", "else", "if", "while", "until", "time", "nohup"}
 DENY_HEAD = MARKER + " metadata를 먼저 실행해요: python3 "  # the guard's own deny output opens like this
+INJECT_HEAD = "Seed 본문보다 먼저 볼 metadata예요. 읽기 가드가 대신 실행했어요"
+INJECT_LINE = re.compile(r"(?m)^(/.+\.ya?ml): \{")
+INJECT_SECONDS = 3.0  # all metadata runs together; the hook itself is killed at 5 s
+INJECT_CHARS = 9000  # Claude Code moves longer hook output into a file, out of the model's view
 META_PATH = re.compile(r'"path":\s*"([^"]+)"')
 POST_HEAD = "Seed 본문이 metadata 없이 출력됐어요"
 TEMPLATE_HEAD = "Seed Spec — output template"  # first line of templates/SEED_SPEC.yaml (emitted Seeds keep it)
@@ -470,6 +482,8 @@ def scan_transcript(tp: str):
     A Codex rollout carries the same facts under `payload`: each shell command it ran is a
     `CommandExecution` item (command, file:// cwd, aggregated_output), and a denied command
     leaves only the tool output `Command blocked by PreToolUse hook: <reason>`.
+    Metadata this guard injected (`--inject`) is a `hook_additional_context` attachment, one
+    `<absolute path>: <json>` line per Seed.
     """
     try:
         with open(tp, encoding="utf-8", errors="replace") as f:
@@ -504,6 +518,11 @@ def scan_transcript(tp: str):
                     calls.extend((m, lit, cwd) for m, lit in _pair_literals(META_PATH.findall(str(it.get("aggregated_output") or "")), literal))
             elif p.get("type") in ("custom_tool_call_output", "function_call_output"):
                 results.extend(t for t in _strings(p.get("output")) if DENY_HEAD in t[:300])
+            continue
+        att = e.get("attachment")
+        if isinstance(att, dict) and att.get("type") == "hook_additional_context":
+            calls.extend((m, os.path.realpath(m), "") for t in _strings(att.get("content")) if INJECT_HEAD in t
+                         for m in INJECT_LINE.findall(t))
             continue
         content = (e.get("message") or {}).get("content") if isinstance(e.get("message"), dict) else None
         if not isinstance(content, list):
@@ -572,7 +591,8 @@ def _metadata_cmds(seeds: list[str]) -> str:
     return " ; ".join(f'python3 "{script}" metadata {shlex.quote(s)} --json' for s in seeds)
 
 
-def decide(payload: dict) -> str:
+def _unseen_reads(payload: dict) -> list[str]:
+    """Seeds this Read/Bash call would read with no metadata on record and no deny given yet."""
     ti = payload.get("tool_input") or {}
     tool = payload.get("tool_name")
     if tool == "Read":
@@ -581,14 +601,49 @@ def decide(payload: dict) -> str:
     elif tool == "Bash":
         cands = bash_candidates(_command_str(ti.get("command")), payload.get("cwd") or "")
     else:
-        return ""
+        return []
     seeds = _seed_files(cands)
-    if not seeds:
-        return ""
-    unseen = unseen_seeds(seeds, scan_transcript(transcript_path(payload)))
-    if not unseen:  # None (unreadable transcript) or empty
-        return ""
+    # None (unreadable transcript) fails open like an empty list
+    return (unseen_seeds(seeds, scan_transcript(transcript_path(payload))) or []) if seeds else []
+
+
+def decide(payload: dict) -> str:
+    unseen = _unseen_reads(payload)
+    return _deny_text(unseen) if unseen else ""
+
+
+def _deny_text(unseen: list[str]) -> str:
     return f"{MARKER} metadata를 먼저 실행해요: {_metadata_cmds(unseen)} (seed-lifecycle.md §발견과 소비)"
+
+
+def _run_metadata(seeds: list[str], script: Path, seconds: float) -> str:
+    """The injected context, or "" when any Seed's metadata fails, is late or does not fit."""
+    lines = [f"{INJECT_HEAD} (seed-lifecycle.md §발견과 소비). `eligibility`를 먼저 적용해요: unknown/paused/closed 상태의 "
+             "Seed와 철회·보류 항목은 적용 대상이 아니에요."]
+    deadline = time.monotonic() + seconds
+    for s in seeds:
+        try:
+            p = subprocess.run([sys.executable, str(script), "metadata", s, "--json"], capture_output=True,
+                               encoding="utf-8", timeout=max(0.01, deadline - time.monotonic()))
+            data = json.loads(p.stdout) if p.returncode == 0 else None
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return ""
+        if not isinstance(data, dict) or "eligibility" not in data:
+            return ""
+        lines.append(f"{s}: {json.dumps(data, ensure_ascii=False)}")
+    text = "\n".join(lines)
+    return text if len(text) <= INJECT_CHARS else ""
+
+
+def inject(payload: dict, script: Path = HERE / "seed-relations.py", seconds: float = INJECT_SECONDS) -> dict:
+    """PreToolUse hookSpecificOutput for Claude: the metadata itself, or the deny when it cannot be had."""
+    unseen = _unseen_reads(payload)
+    if not unseen:
+        return {}
+    text = _run_metadata(unseen, script, seconds)
+    out = {"additionalContext": text} if text else \
+        {"permissionDecision": "deny", "permissionDecisionReason": _deny_text(unseen)}
+    return {"hookEventName": "PreToolUse", **out}
 
 
 def has_seed_body(out: str) -> bool:
@@ -610,8 +665,11 @@ def _identify_seeds(command: str, out: str, cwd: str) -> list[str]:
     return _seed_files(cands)
 
 
-def decide_post(payload: dict) -> str:
-    """Feedback text when a Bash call's OUTPUT holds a Seed body with no metadata on record."""
+def decide_post(payload: dict, injected: bool = False) -> str:
+    """Feedback text when a Bash call's OUTPUT holds a Seed body with no metadata on record.
+    `injected`: the PreToolUse guard runs with `--inject`. What it attached to this very call is not in
+    the transcript yet (observed live, 2.1.355), so the Seeds it judged unseen then are taken as covered:
+    it either attached their metadata or denied the call, and a denied call has no output."""
     if payload.get("tool_name") != "Bash":
         return ""
     out = "\n".join(_strings(payload.get("tool_response")))
@@ -630,6 +688,9 @@ def decide_post(payload: dict) -> str:
     unseen = unseen_seeds(seeds, scanned, extra, skip_denied=False)
     if unseen is None:
         return ""
+    if injected and unseen:
+        covered = _unseen_reads(payload)
+        unseen = [s for s in unseen if s not in covered]
     # More Seed bodies than identified Seeds: some body is unidentified. Block that generically, but once
     # per transcript, so non-Seed YAML that merely has these keys (fixtures, diffs) cannot loop forever.
     bodies = len(SEED_KEYS[1].findall(out))
@@ -1030,10 +1091,43 @@ def _self_test() -> int:
         r = decide_post(post(subst, two, t_gen))
         check("post, generic given once, identified unseen still gets the specific block", "<seed>" not in r and seed in r, True)
         check("post, one body per identified seed is not generic", "<seed>" in decide_post(post(subst, pref, t_none)), False)
+        # --inject (#973): metadata goes in as context, and its attachment counts as a metadata call.
+        got = inject(read(seed, t_none))
+        ctx = got.get("additionalContext", "")
+        check("inject, unseen Read gets context", ctx.startswith(INJECT_HEAD) and f"{seed}: {{" in ctx
+              and '"eligibility"' in ctx and "paused/closed" in ctx, True)
+        check("inject, never answers the permission question", "permissionDecision" in got, False)
+        check("inject, unseen Bash cat gets context", inject(bash(f"cat {seed}", t_none)).get("additionalContext"), True)
+        check("inject, metadata already ran", inject(read(seed, t_meta)), False)
+        check("inject, not a Seed", inject(read(plain, t_none)), False)
+        check("inject, unreadable transcript fails open", inject(read(seed, f"{d}/t/missing.jsonl")), False)
+        t_inj, t_quote = f"{d}/t/injected.jsonl", f"{d}/t/inj-quoted.jsonl"
+        Path(t_inj).write_text(json.dumps({"type": "attachment", "cwd": d, "attachment": {
+            "type": "hook_additional_context", "hookEvent": "PreToolUse", "content": [ctx]}}, ensure_ascii=False) + "\n")
+        tr(t_quote, results=[ctx])
+        check("injected Seed is not asked for again", inject(read(seed, t_inj)), False)
+        check("injected Seed is not denied either", decide(read(seed, t_inj)), False)
+        check("another Seed is still unseen", decide(read(f"{specs}/hello.yaml", t_inj)), True)
+        check("a tool result quoting the injection is not one", decide(read(seed, t_quote)), True)
+        check("post, injected metadata counts", decide_post(post(f"cat {seed}", pref, t_inj)), False)
+        check("post --inject, this call's own injection counts before it is on record",
+              decide_post(post(f"cat {seed}", pref, t_none), injected=True), False)
+        check("post without --inject still blocks it", decide_post(post(f"cat {seed}", pref, t_none)), True)
+        check("post --inject, a read hidden from the first guard still blocks",
+              decide_post(post(subst, pref, t_none), injected=True), True)
+        check("post --inject, a Seed denied before still blocks",
+              decide_post(post(f"cat {seed}", pref, t_denied), injected=True), True)
+        fake = Path(f"{d}/fake.py")
+        for name, src in (("a failed run", "raise SystemExit(1)"), ("no JSON", "print('x')"),
+                          ("a late run", "import time; time.sleep(5)"),
+                          ("too long a result", "print('{\"eligibility\": \"' + 'x' * 9000 + '\"}')")):
+            fake.write_text(src + "\n")
+            got = inject(read(seed, t_none), fake, 0.5 if "late" in name else INJECT_SECONDS)
+            check(f"inject, {name} denies as before", got.get("permissionDecision") == "deny"
+                  and got["permissionDecisionReason"] == decide(read(seed, t_none)) and "additionalContext" not in got, True)
         check("post, no tool_response", decide_post({"tool_name": "Bash", "tool_input": {"command": "ls"}}), False)
 
-    import subprocess
-    for args, stdin, want_out in (([], "not json{", False), (["--post"], "not json{", False), (["--post"], "[]", False)):
+    for args, stdin, want_out in (([], "not json{", False), (["--inject"], "not json{", False), (["--post"], "not json{", False), (["--post"], "[]", False)):
         total += 1
         p = subprocess.run([sys.executable, str(Path(__file__).resolve()), *args], input=stdin,
                            capture_output=True, text=True)
@@ -1064,7 +1158,15 @@ def main() -> int:
     try:
         payload = json.load(sys.stdin)
         if isinstance(payload, dict):
-            reason = (decide_post if "--post" in sys.argv else decide)(payload)
+            if "--post" in sys.argv:
+                reason = decide_post(payload, "--inject" in sys.argv)
+            elif "--inject" in sys.argv:
+                out = inject(payload)
+                if out:
+                    print(json.dumps({"hookSpecificOutput": out}, ensure_ascii=False))
+                return 0
+            else:
+                reason = decide(payload)
             if reason:
                 print(reason)
     except Exception:

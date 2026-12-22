@@ -181,9 +181,9 @@ edits for unknown fields, journaling, disappearing ids and lifecycle violations.
 inherit that hook: preserve the prior file, explicitly run `seed-lifecycle.py check <seed>
 --before <prior-file>` and `seed-relations.py check <seed>`, and verify the actual user approval.
 For a new file omit `--before`. A passing validator cannot establish human approval by itself.
-`hooks/seed-read-guard.sh` denies a Claude Read/cat of a Seed body until `seed-relations.py
-metadata` ran for it in that transcript (once per Seed). On Codex the same guard runs as a plugin
-PreToolUse(Bash) hook (`hooks/codex-hooks.json`) only after the user trusts it in Codex's hook review.
+`hooks/seed-read-guard.sh --inject` attaches `seed-relations.py metadata` to a Claude Read/cat of a Seed
+body that has none in that transcript, and denies (once per Seed) only when that run fails. On Codex the
+guard has no `--inject`: it denies until metadata ran, as a plugin PreToolUse(Bash) hook (`hooks/codex-hooks.json`) only after the user trusts it in Codex's hook review.
 `hooks/seed-read-output-guard.sh` (PostToolUse Bash, both runtimes) inspects Bash output for a Seed body that a
 command-substitution read printed without metadata and returns block feedback not to apply it; heuristic, not complete.
 
