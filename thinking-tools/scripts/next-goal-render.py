@@ -27,11 +27,11 @@ Input (stdin, JSON):
         "title": str, "via": "<walked Seed key>" | "session" | "backlog" | "issue:#N",
         "targets": ["constraint-1", "acceptance-2"], "evidence": str,
         "startable": "yes" | "unknown", "startable_reason": str,
-        "user_change": str, "note": str (optional, e.g. the maintenance streak)
+        "user_change": str, "session_reason": str, "note": str (optional, e.g. the maintenance streak)
       },
       "alternatives": [{"title": str, "via": ..., "decision":
-                        "held" | "below-floor" | "done" | "external" | "unverified",
-                        "reason": str}],
+                        "here" | "held" | "below-floor" | "done" | "external" | "unverified",
+                        "reason": str, "targets": [str] (required for Seed here)}],
       "unverified": [str],                     # nonempty facts about unevaluated scope
       "walk_stops": [{"from": str, "edge": str, "target": str, "reason": "depth" | "nodes"}]
                                                 # optional STOP assertions, checked against walk
@@ -70,8 +70,8 @@ _SENTENCE_END = re.compile(r"[.?!。](?=\s|$)")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 NON_SEED_VIA = ("session", "backlog")
-DECISIONS = ("held", "below-floor", "done", "external", "unverified")
-DECISION_KO = {"held": "보류", "below-floor": "바닥 미달", "done": "이미 충족",
+DECISIONS = ("here", "held", "below-floor", "done", "external", "unverified")
+DECISION_KO = {"here": "이번 세션", "held": "보류", "below-floor": "바닥 미달", "done": "이미 충족",
                "external": "다른 레포 — 링크만", "unverified": "미확인"}
 REL_KO = {"start": "출발", "ancestor": "조상", "ancestor-child": "조상의 자식",
           "descendant": "하위", "predecessor": "선행"}
@@ -122,7 +122,7 @@ def validate(j):
     if pick is not None:
         if not isinstance(pick, dict):
             raise Refused("pick: 객체 또는 null이어야 해요")
-        for k in ("title", "via", "evidence", "startable_reason", "user_change"):
+        for k in ("title", "via", "evidence", "startable_reason", "user_change", "session_reason"):
             _need_str(pick, k, "pick")
         if pick.get("startable") not in ("yes", "unknown"):
             raise Refused("pick.startable: yes | unknown — 착수할 수 없는 후보는 pick이 아니라 held예요")
@@ -191,9 +191,10 @@ def _check_vias(j, nodes):
             raise Refused(f"'{c['title']}': via {via}는 이번 walk가 방문하지 않은 Seed예요 — "
                           f"탐색하지 않은 경로는 적지 않아요")
         external = node.get("status", "").startswith("external")
-        if c is pick and external:
+        actionable = c is pick or c.get("decision") == "here"
+        if actionable and external:
             raise Refused(f"'{c['title']}': 다른 레포 Seed는 여기서 판정하지 않아요 (pick 불가)")
-        if c is pick:
+        if actionable:
             eligibility = node.get("eligibility")
             if not isinstance(eligibility, dict):
                 raise Refused(f"'{c['title']}': {via} 후보 자격 미확인 — 다시 탐색하고 검토해 주세요")
@@ -204,6 +205,8 @@ def _check_vias(j, nodes):
                     or any(not isinstance(i, str) for i in excluded)):
                 reason = eligibility.get("reason") or "후보 자격 미확인"
                 raise Refused(f"'{c['title']}': {via}는 후보로 고를 수 없어요 — {reason}")
+            if c is not pick and (not isinstance(c.get("targets"), list) or not c["targets"]):
+                raise Refused("Seed here에는 적용할 targets가 필요해요")
             for target in c.get("targets", []):
                 if isinstance(target, str) and target.strip() in excluded:
                     raise Refused(f"target {target}: {via}의 제외된 항목은 후보로 고를 수 없어요")
@@ -247,6 +250,14 @@ def _render_targets(rel, via, node, targets):
     return out
 
 
+def _next_line(j):
+    if j.get("pick"):
+        return j["pick"]["title"]
+    if any(a["decision"] == "here" for a in j.get("alternatives", [])):
+        return "이번 세션에서 처리할지 확인"
+    return "없음"
+
+
 def _from_line(j, nodes, rel, incomplete):
     pick = j.get("pick")
     if pick is None:
@@ -254,6 +265,8 @@ def _from_line(j, nodes, rel, incomplete):
             return "Seed 경로를 넘겨받지 못해 Seed 후보는 확인 못 함"
         if incomplete:
             return "선택 없음 — 미평가 영역이 남아 후보 부재는 확정 못 함"
+        if any(a["decision"] == "here" for a in j.get("alternatives", [])):
+            return "새 세션 없이 처리할 수 있는 후속이 있어요"
         return "없음 — 검토한 범위 안에 가치 있는 후속 후보가 없어요"
     via = pick["via"]
     if via == "session":
@@ -271,7 +284,7 @@ def _from_line(j, nodes, rel, incomplete):
     out += f" · 사용자 변화: {pick['user_change']}"
     if pick.get("note"):
         out += f" · {pick['note']}"
-    return out
+    return out + f" · 새 세션 이유: {pick['session_reason']}"
 
 
 def _skipped_line(j):
@@ -342,7 +355,7 @@ def _wrap(text, prefix="", continuation=""):
 
 
 def _box(j, nodes, rel, data, current_id, incomplete):
-    sections = [("NEXT", [("", j["pick"]["title"] if j.get("pick") else "없음")])]
+    sections = [("NEXT", [("", _next_line(j))])]
     pick = j.get("pick")
     if pick is None:
         source = [("", _from_line(j, nodes, rel, incomplete))]
@@ -358,7 +371,8 @@ def _box(j, nodes, rel, data, current_id, incomplete):
         source = [("", name)] + [("", target) for target in targets]
         source += [("근거  ", pick["evidence"]),
                    ("착수  ", ("가능" if pick["startable"] == "yes" else "미확인") + ": " + pick["startable_reason"]),
-                   ("변화  ", pick["user_change"])]
+                   ("변화  ", pick["user_change"]),
+                   ("새 세션 ", pick["session_reason"])]
         if pick.get("note"):
             source.append(("참고  ", pick["note"]))
     sections.append(("FROM", source))
@@ -403,6 +417,9 @@ def render(j, cwd, runtime="codex"):
         nodes = {n["key"]: n for n in data["nodes"]}
         current_id = data["walk"]["id"]
         _check_vias(j, nodes)
+        for a in j.get("alternatives", []):
+            if a["decision"] == "here" and _is_seed_via(a["via"]):
+                _render_targets(rel, a["via"], nodes[a["via"]], a["targets"])
         for i, stop in enumerate(j.get("walk_stops", [])):
             if not any(all(stop[k] == actual[k] for k in ("from", "edge", "target", "reason"))
                        for actual in data["stops"]):
@@ -413,8 +430,7 @@ def render(j, cwd, runtime="codex"):
                           any(data["summary"].get(k) for k in
                               ("stopped", "failed", "notfound", "external"))
                           or current_id != j["walk_id"])))
-    pick = j.get("pick")
-    lines.append(f"NEXT     · {pick['title'] if pick else '없음'}")
+    lines.append(f"NEXT     · {_next_line(j)}")
     lines.append(f"FROM     · {_from_line(j, nodes, rel, incomplete)}")
     lines.append(f"SKIPPED  · {_skipped_line(j)}")
     if j["handoff"] != "none" or j["unverified"]:

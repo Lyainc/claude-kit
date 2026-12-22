@@ -59,6 +59,7 @@ export type SeedBoardPick = {
   startable: string
   startable_reason: string
   user_change: string
+  session_reason: string
   note: string | null
 }
 

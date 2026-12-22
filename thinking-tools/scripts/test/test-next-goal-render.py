@@ -70,7 +70,7 @@ def _judgment(walk_id, pick_via="docs/specs/p.yaml", **over):
         "seed": "docs/specs/c.yaml", "walk_id": walk_id, "handoff": "named",
         "pick": {"title": "부모 acceptance-1 마무리", "via": pick_via, "targets": ["acceptance-1"],
                  "evidence": "acceptance-1 검사 스크립트가 아직 없음", "startable": "yes",
-                 "startable_reason": "선행 없음", "user_change": "부모 목표를 끝까지 확인할 수 있음"},
+                 "session_reason": "화면 설계와 기기 검증 필요", "startable_reason": "선행 없음", "user_change": "부모 목표를 끝까지 확인할 수 있음"},
         "alternatives": [{"title": "x Seed", "via": "other/repo:docs/specs/x.yaml",
                           "decision": "external", "reason": "다른 레포"}],
         "unverified": [],
@@ -157,6 +157,29 @@ def main():
     check("no Seed keeps three lines", code == 0 and len(out.splitlines()) == 3
           and "TRACE" not in out and "검토한 범위 안" in out, f"{code} {out!r} {err!r}")
 
+    here = {"title": "아이콘 수정", "via": "session", "decision": "here", "reason": "읽기 전용 표시만 틀림"}
+    for runtime in ("codex", "claude"):
+        args = ("--runtime", runtime)
+        single = {"handoff": "none", "pick": None, "alternatives": [here]}
+        code, out, err = _render(repo, single, *args)
+        check(runtime + " here isn't absence", code == 0 and "아이콘 수정" in out and "이번 세션" in out
+              and "후속 후보가 없어요" not in out and "NEXT     · 없음" not in out, out + err)
+        mixed = _judgment(wid, alternatives=[here])
+        code, out, err = _render(repo, mixed, *args)
+        check(runtime + " pick explains the session and keeps here", code == 0 and "아이콘 수정" in out
+              and mixed["pick"]["session_reason"] in out, out + err)
+        for value in (None, "  "):
+            mixed["pick"]["session_reason"] = value
+            code, out, err = _render(repo, mixed, *args)
+            check(runtime + " no unjustified prompt", code == 1 and not out and "session_reason" in err, err)
+        code, out, err = _render(repo, {**single, "handoff": "missing"}, *args)
+        check(runtime + " here preserves missing handoff", code == 0 and "인계 누락" in out and "아이콘 수정" in out, out)
+
+    for targets in ([], ["acceptance-9"], ["acceptance-1"]):
+        alt = {**here, "via": "docs/specs/p.yaml", "targets": targets}
+        code, out, err = _render(repo, _judgment(wid, pick=None, alternatives=[alt]))
+        check("Seed here requires real targets", code == (0 if targets == ["acceptance-1"] else 1), err)
+
     # #826: no pick is not proof that an unavailable pool has no candidates.
     gap = "열린 이슈 비교: GitHub 리모트가 없어 조회 못 함"
     no_seed = {"seed": None, "walk_id": None, "handoff": "none", "pick": None,
@@ -235,7 +258,7 @@ def main():
     check("STOP requires a named walk", code == 1 and out == "" and "walk_stops" in err, err)
 
     code, _, err = _render(repo, {"handoff": "none", "pick": {"title": "외부\r\n선행", "via": "docs/specs/c.yaml",
-                                  "targets": ["acceptance-1"], "evidence": "e", "startable": "yes", "startable_reason": "r",
+                                  "targets": ["acceptance-1"], "evidence": "e", "startable": "yes", "session_reason": "s", "startable_reason": "r",
                                   "user_change": "u"}, "alternatives": []})
     check("Seed via without a walk refused", code == 1, err)
     check("refusal names a multiline title on one line", "'외부 선행'" in err
@@ -352,6 +375,12 @@ def main():
         except ngr.Refused:
             refused = True
         check(name + " refuses pick", refused)
+        try:
+            ngr._check_vias(_judgment(wid, pick=None, alternatives=[
+                {**here, "via": node["key"], "targets": ["acceptance-1"]}]), {node["key"]: node})
+            check(name + " refuses here", False)
+        except ngr.Refused:
+            pass
         held = _judgment(wid, pick=None, alternatives=[
             {"title": "held", "via": node["key"], "decision": "held", "reason": "review"}])
         ngr._check_vias(held, {node["key"]: node})
@@ -444,7 +473,7 @@ def main():
     long_path = "docs/" + "한글Ａé" * 70 + "/target.yaml"
     wide = {"handoff": "none", "pick": {"title": "한글·●✓…→ Ａ é " * 30, "via": "session",
             "targets": [long_path], "evidence": "긴 근거 " * 65, "startable": "unknown",
-            "startable_reason": "확인 대기", "user_change": "변경 확인", "note": "유지보수 기록 보존"}, "alternatives": []}
+            "session_reason": "다른 맥락", "startable_reason": "확인 대기", "user_change": "변경 확인", "note": "유지보수 기록 보존"}, "alternatives": []}
     boxed, content = panel(wide)
     check("unbroken paths and combining marks survive wrapping", long_path in content.replace(" ", "")
           and "é" in content and not any(line.startswith("| ́") for line in boxed.splitlines()), boxed)
