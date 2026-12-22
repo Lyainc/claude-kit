@@ -175,6 +175,14 @@ def main():
         code, out, err = _render(repo, {**single, "handoff": "missing"}, *args)
         check(runtime + " here preserves missing handoff", code == 0 and "인계 누락" in out and "아이콘 수정" in out, out)
 
+    for via, targets, expected in (
+        ("docs/specs/p.yaml", [" "], "docs/specs/p.yaml의 targets"),
+        ("other/repo:docs/specs/x.yaml", ["acceptance-1"], "다른 레포"),
+    ):
+        alt = {**here, "via": via, "targets": targets}
+        code, _, err = _render(repo, _judgment(wid, pick=None, alternatives=[alt]))
+        check("here error identifies the Seed, not pick", code == 1 and expected in err and "pick" not in err, err)
+
     for targets in ([], ["acceptance-9"], ["acceptance-1"]):
         alt = {**here, "via": "docs/specs/p.yaml", "targets": targets}
         code, out, err = _render(repo, _judgment(wid, pick=None, alternatives=[alt]))

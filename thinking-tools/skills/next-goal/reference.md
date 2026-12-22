@@ -222,7 +222,8 @@ commits, or pushes by itself.
 
 ## Output form
 
-Choose by the work, not by whether a machine check exists. A one-file fix, a short read-only
+Only after Step 2 warrants a new session and a pick is made, choose its form by the work.
+A one-file fix, a short read-only
 review, or any task one ordinary session can finish gets a **plain start prompt**: one
 self-contained paragraph sent as the next session's first message, carrying the same scope, start
 gate, checks, protections, Git limits and stop points a condition would. Use a **goal** only when
