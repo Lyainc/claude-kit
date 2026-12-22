@@ -88,7 +88,7 @@ const judgeCmd = ({ walkId, pick, alts = [], handoff = 'named', seed = A, unveri
       pick:
         pick === null
           ? null
-          : { ...pick, targets: ['c1'], evidence: 'c1 아직 안 닫힘', startable: 'yes', startable_reason: '입력이 다 있어요', user_change: '없음' },
+          : { ...pick, targets: ['c1'], evidence: 'c1 아직 안 닫힘', startable: 'yes', startable_reason: '입력이 다 있어요', user_change: '없음', session_reason: '화면 설계 필요' },
       alternatives: alts.map(a => ({ ...a, reason: `${a.title} 이유` })),
       unverified,
     }),
@@ -258,6 +258,7 @@ for (const surface of SURFACES) {
     const open = await texts(ui)
     expect(open).toContain('근거: c1 아직 안 닫힘')
     expect(open).toContain('착수 가능: yes — 입력이 다 있어요')
+    expect(open).toContain('새 세션 이유: 화면 설계 필요')
     await ui.press({ key: 'cand:대안 하나' })
     expect(await texts(ui)).toContain('결정: 보류 (held)')
     await ui.unmount()
@@ -274,6 +275,18 @@ for (const surface of SURFACES) {
     for (const line of output.trimEnd().split('\n')) expect(await texts(ui)).toContain(line)
     expect((await ui.findAll({ type: 'Button' })).map(x => x.key)).toContain('cand:close c1')
     expect(b.forbidden).toEqual([])
+    await ui.unmount()
+  })
+
+  test(`here is not absence or a switch target (${surface})`, async ($, on) => {
+    const b = bench(on)
+    await bash($, b, judgeCmd({ walkId: null, seed: null, handoff: 'none', pick: null,
+      alts: [{ title: '아이콘', via: 'session', decision: 'here' }] }), 'NEXT     · 이번 세션에서 처리할지 확인\nFROM     · 바로 가능\nSKIPPED  · 아이콘')
+    const ui = await mountPane($, surface)
+    const all = await texts(ui)
+    expect(all).toContain('이번 세션에서 처리할지 확인')
+    expect(all).not.toContain('선택한 후보 없음 — 검토 범위와 미확인은 FROM/TRACE 참고')
+    expect((await ui.findAll({ type: 'Button' })).map(x => x.key)).not.toContain('switch:0')
     await ui.unmount()
   })
 

@@ -323,6 +323,7 @@ const pickOf = (v: unknown): SeedBoardPick | null => {
     startable: str(v.startable, 'unknown'),
     startable_reason: line(v.startable_reason),
     user_change: line(v.user_change),
+    session_reason: line(v.session_reason),
     note: dash(line(v.note)),
   }
 }

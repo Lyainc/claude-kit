@@ -70,13 +70,14 @@ const REL_KO: Record<string, string> = {
   other: '기타',
 }
 const DECISION_KO: Record<string, string> = {
+  here: '이번 세션',
   held: '보류',
   'below-floor': '바닥 미달',
   done: '이미 충족',
   external: '다른 레포 — 링크만',
   unverified: '미확인',
 }
-const NO_SWITCH = ['external', 'done']
+const NO_SWITCH = ['external', 'done', 'here']
 const FILTER_KO: Record<string, string> = { open: '열림', all: '전체' }
 const TAB_KO = { walk: '관계·판단', index: 'Seed 목록' } as const
 export const INDEX_EMPTY_TEXT = '조건에 맞는 Seed가 없어요.'
@@ -468,7 +469,8 @@ export const register: Register = on => {
           : []
       const pick = judgment.pick
       if (pick === null) {
-        if (judgment.handoff !== 'missing') cands.push(<Text dimColor>선택한 후보 없음 — 검토 범위와 미확인은 FROM/TRACE 참고</Text>)
+        if (judgment.alternatives.some(a => a.decision === 'here')) cands.push(<Text dimColor>이번 세션에서 처리할지 확인</Text>)
+        else if (judgment.handoff !== 'missing') cands.push(<Text dimColor>선택한 후보 없음 — 검토 범위와 미확인은 FROM/TRACE 참고</Text>)
       } else {
         const k = `cand:${pick.title}`
         cands.push(
@@ -486,6 +488,7 @@ export const register: Register = on => {
             `근거: ${pick.evidence}`,
             `착수 가능: ${pick.startable}${pick.startable_reason === '' ? '' : ` — ${pick.startable_reason}`}`,
             `사용자 변경: ${pick.user_change}`,
+            ...(pick.session_reason ? [`새 세션 이유: ${pick.session_reason}`] : []),
             ...(pick.note === null ? [] : [`메모: ${pick.note}`]),
           ]),
         )

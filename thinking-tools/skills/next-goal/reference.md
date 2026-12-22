@@ -59,8 +59,7 @@ scope, and state remain valid. After an issue creation or other relevant mutatio
 the affected comparison set. Failed retrieval is unavailable, never an empty backlog — the
 report labels its own gaps (`조회 못 함` / `조회 실패` against `0개`).
 
-If no snapshot arrived and the session has no worthwhile candidate, or known chain depth is at
-least 3, compare the open backlog once if a GitHub remote and authenticated `gh` are available:
+When §Step detail calls for widening and no snapshot arrived, compare the open backlog once if a GitHub remote and authenticated `gh` are available:
 run `scripts/next-candidate.py --cwd <repo>` via Bash, resolved from this skill's installed
 plugin root. Never recursively explore other repositories to fill the pool. No remote or failed
 lookup: disclose the gap and rank only the known pool.
@@ -156,32 +155,32 @@ Step 0 addition: A Seed's eligible unmet `success_criteria[]` within current sco
 construction. Group them with the session's own follow-ups that touch the same files rather than
 ranking criteria one at a time.
 
-Step 1 addition (Floor test, backlog): for a backlog candidate (`via: backlog` / `issue:#N`), answer from current impact evidence, not
-the issue body: affected targets actually present in the repo or runtime, a user-experienced
-occurrence, or a failing check. Record the check method and result in `evidence`. A reproduction
-recorded in the issue body alone (e.g. one built on a fixture) is not enough. Impact not
-checked is `unverified`; checked with zero affected targets is `below-floor`. This does not
-change the session's own follow-up candidates, and `unverified` stays distinct from absence
-within the reviewed scope.
+Step 1 — Check current impact for **all** sources, including session suggestions. Trace the
+observation to its consumer and name the consequence of leaving it alone. A reproduction,
+issue text or broken fixture alone does not establish impact. Record the check and result in
+`evidence` (or an alternative's `reason`). An affected user, real target or protection matters;
+unknown impact is `unverified`, zero affected targets or mere polish is `below-floor`.
+Keep the maintenance distinction in §Maintenance streak.
 
-Step 2 (Size test): There is no minimum session size, spawn quota, or obligation to exhaust capacity — a small valid
-fix may stand alone. Bundle only related work with independent value; never widen scope solely
-to manufacture parallelism or fill a session. Investigations must name the evidence or decision
-artifact that resolves the problem, not just a promise to look.
+Step 2 — Decide whether the work needs another session **before** choosing the output form.
+Name the remaining design or investigation requiring several turns, the external action or
+time until the work can start, or the concrete distraction of carrying this context into an
+unrelated task. Same cause, shared files or “nice to do first” do not qualify. A wait never
+overrides a hold, pending approval or ineligibility. Do not pad a small task. For a useful
+follow-up easily handled now, use `here` and say what could be done and why. This is a
+proposal, not authorization. An explicit request for a handoff to a different session
+establishes a context boundary but cannot waive eligibility or evidence.
 
-Step 3 (Widen to the backlog): Fires when the candidate fails either bar above, **or** when chain depth ≥ 3. Rank the backlog by
-(1) issues that combine with what just shipped, (2) label and staleness priority. Take the wider
-unit — several backlog issues sharing one theme are one unit here. With a Seed in play, its
-eligible remaining criteria within the current request rank ahead of unrelated backlog issues: they are the declared scope of the
-thread that just ran, not a new one.
+Step 3 — Widen once if no worthwhile session candidate remains or chain depth ≥ 3, unless
+the caller limits scope. Do not replace a `here` with backlog work. Rank eligible unmet
+in-scope Seed criteria first, then issues combining with shipped work, label and staleness.
+Apply both tests again. Never widen just to fill a slot, invent work or repeat the search.
 
-Backlog candidates must clear the floor on current impact evidence (§Step detail, Step 1 addition). If, after
-widening, nothing clears the floor, keep `pick: null` and render the judgment; expansion forced
-by chain depth never obliges a pick.
-Use `GOAL · 없음` with the same conclusion as FROM: no worthwhile candidate within the reviewed
-scope, unevaluated scope remains, or Seed handoff is missing. Preserve TRACE's limits and gaps;
-never turn unavailable backlog or a bounded walk into whole-project absence. Stop without a
-fabricated goal, issue, or repeated search.
+With no pick, omit the start and goal. Keep the scoped `GOAL · 없음` ending: for `here`
+say no new session is needed and offer the work once (the caller handles the question
+when embedded). Preserve missing handoff, bounded coverage and unverified impact even
+alongside `here`; never claim blanket absence. With both a pick and `here`, only the pick
+gets a prompt.
 
 ## Render
 
@@ -190,8 +189,8 @@ judgment once as JSON and print what
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/next-goal-render.py" --runtime <claude|codex> --cwd <repo> <<'JSON' ... JSON` returns,
 via Bash, verbatim — its docstring holds the schema. Each candidate names its `via` (a walked Seed
 key, `session`, `backlog` or `issue:#N`), and the pick carries its `targets`, the observable unmet
-evidence, whether it is startable and why, and the user-facing change; each main alternative carries
-its decision (`held`, `below-floor`, `done`, `external`, `unverified`) and reason.
+evidence, a concrete `session_reason`, whether it is startable and why, and the user-facing change; each main alternative carries
+its decision (`here`, `held`, `below-floor`, `done`, `external`, `unverified`) and reason. A Seed `here` needs the same eligible `targets` as a pick.
 `unverified` is a list of nonempty strings, normalized to one line during validation; it retains
 backlog retrieval failures and unevaluated requirements even with `handoff: none` or `missing`.
 `walk_stops` is an optional list of STOP assertions (default empty), allowed only for `named`;
@@ -214,8 +213,7 @@ optional seed-board mod shows, so the choice and the condition never depend on w
 ## User switch
 
 **User switch.** When the user names a different candidate — typed, or a prompt the seed-board mod
-pre-filled (`next-goal: 후보를 <title> (via <key>)로 바꿔줘 [walk <id>]`) — recheck eligibility, then make an eligible candidate the pick, render
-again, and rewrite the condition for it. Keep the original only when repository evidence shows the
+pre-filled (`next-goal: 후보를 <title> (via <key>)로 바꿔줘 [walk <id>]`) — recheck eligibility and both tests in §Step detail. Render the new judgment. Write a prompt only for a qualifying pick. Keep the original when evidence shows the
 named one already satisfied, not startable, ineligible, review-required, excluded, or in another repo, and say which.
 A switch is not approval to resume paused work, activate unknown requirements or reuse closed
 requirements; closed reuse belongs in a newly approved Seed with pinned provenance. If the request's walk
@@ -385,7 +383,8 @@ Each row answers a different question; never replace its meaning with an id rang
 | 근거 | What observed gap makes it necessary? |
 | 착수 | Why can work start now, or what remains unknown? |
 | 변화 | What can the user do differently after completion? |
-| SKIPPED | Why were the other candidates held or rejected? |
+| 새 세션 | Why does the work need another session? |
+| SKIPPED | Why is each alternative handled here, held or rejected? |
 | TRACE | What was explored, with which evidence, warnings or failures? |
 
 Safe abbreviation removes repeated affiliation or healthy verbose provenance, preserving scope,
@@ -416,7 +415,7 @@ starting sessions through a different entrypoint.
 
 ```
 NEXT     · vault 폴더 재편 에픽 통째 — inbox→sources 개명(#B) + audit E4/E10 규칙 정합(#C) + manifest 스키마 갱신(#D)
-FROM     · 이번 스레드 #B + 백로그에서 같은 테마 #C·#D 합류
+FROM     · 이번 스레드 #B + 백로그 #C·#D · 새 세션 이유: 경로 이관 설계와 소비자별 검증이 남음
 SKIPPED  · telemetry 리포트 서식 정리 (테마가 달라 이 에픽과 안 묶임)
 ```
 

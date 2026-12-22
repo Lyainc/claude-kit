@@ -78,12 +78,13 @@ test('malformed eligibility never becomes selectable metadata', () => {
 test('judgment prose collapses to one line like the renderer', () => {
   const j = parseJudgment(JSON.stringify({
     handoff: 'none',
-    pick: { title: '첫 줄\n\n  둘째 줄', via: 'session', evidence: 'e\r\nf', startable: 'yes', startable_reason: 'r', user_change: 'u' },
+    pick: { title: '첫 줄\n\n  둘째 줄', via: 'session', evidence: 'e\r\nf', startable: 'yes', startable_reason: 'r', session_reason: 'design\nreview', user_change: 'u' },
     alternatives: [{ title: '외부\r\n선행', via: 'backlog', decision: 'held', reason: 'ready\n과 실제 증거' }],
     unverified: ['미확인\n외부'],
   }))
   expect(j.pick?.title).toBe('첫 줄 둘째 줄')
   expect(j.pick?.evidence).toBe('e f')
+  expect(j.pick?.session_reason).toBe('design review')
   expect(j.alternatives[0]?.title).toBe('외부 선행')
   expect(j.alternatives[0]?.reason).toBe('ready 과 실제 증거')
   expect(j.unverified).toEqual(['미확인 외부'])

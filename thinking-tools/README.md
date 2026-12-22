@@ -28,7 +28,7 @@ claude plugin install thinking-tools@Lyainc-claude-kit
 | `adversarial-review` | Stress-test claims with 1:1 attack rounds and Survival Score | 반증, 공격, 검증, adversarial review, 주장 반박 |
 | `build-spec` | Crystallize vague ideas into machine-readable Seed specs via Socratic interview + Ambiguity gating | 스펙 구체화, build spec, seed 스펙, 모호함 해소 |
 | `issue-raise` | Author and file one GitHub issue from a single natural-language line, no interview | 이슈 만들어줘, 이슈 저작, file an issue |
-| `next-goal` | Pick the next session's cohesive unit, then render a plain start prompt, adding a `/goal`-evaluable condition only for bounded multi-turn work | 완료조건, 다음 세션 목표, START-PROMPT, next goal |
+| `next-goal` | Check impact and session need. Offer small follow-ups here and write a start prompt only for a new session, adding `/goal` only for bounded multi-turn work | 완료조건, 다음 세션 목표, START-PROMPT, next goal |
 
 **Optional Claude Code mod**: [`mods/seed-board`](mods/seed-board/README.md) shows the Seed relation tree and next-goal's pick in a pane (`/seed-board`). The plugin does not load it; enable it per session with `claude --plugin-dir`.
 
