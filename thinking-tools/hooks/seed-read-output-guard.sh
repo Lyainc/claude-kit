@@ -36,7 +36,16 @@ cat >"$tmp" 2>/dev/null || exit 0
 # JSON keeps newlines escaped, so each signature is a plain substring of the payload.
 grep -q -F -e 'AMENDMENT CONTRACT' "$tmp" || {
   grep -q -F -e 'lifecycle:' "$tmp" && grep -q -F -e 'success_criteria:' "$tmp"
-} || exit 0
+} || {
+  # `--post` takes the note seed-read-guard.sh left for this call; this exit skips it, so drop that note
+  # here (#976). Looked up only when some note exists. An escaped quote inside the output never matches.
+  notes=("${TMPDIR:-/tmp}"/claude-kit-seed-inject-*)
+  if [ "${1:-}" = "--inject" ] && [ -e "${notes[0]}" ]; then
+    id=$(grep -oE '"tool_use_id": ?"[A-Za-z0-9_-]+"' "$tmp" | tail -n 1 | cut -d'"' -f4)
+    [ -n "$id" ] && rm -f "${TMPDIR:-/tmp}/claude-kit-seed-inject-$id"
+  fi
+  exit 0
+}
 
 reason=$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/seed-read-check.py" --post "$@" <"$tmp" 2>/dev/null || true)
 [ -z "$reason" ] && exit 0

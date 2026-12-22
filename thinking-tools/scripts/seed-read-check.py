@@ -33,6 +33,7 @@ import os
 import re
 import shlex
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -61,6 +62,8 @@ INJECT_HEAD = "Seed 본문보다 먼저 볼 metadata예요. 읽기 가드가 대
 INJECT_LINE = re.compile(r"(?m)^(/.+\.ya?ml): \{")
 INJECT_SECONDS = 3.0  # all metadata runs together; the hook itself is killed at 5 s
 INJECT_CHARS = 9000  # Claude Code moves longer hook output into a file, out of the model's view
+NOTE_PREFIX = "claude-kit-seed-inject-"
+NOTE_STALE_SECONDS = 24 * 60 * 60  # no tool call runs this long, so another session's live note is never pruned
 META_PATH = re.compile(r'"path":\s*"([^"]+)"')
 POST_HEAD = "Seed 본문이 metadata 없이 출력됐어요"
 TEMPLATE_HEAD = "Seed Spec — output template"  # first line of templates/SEED_SPEC.yaml (emitted Seeds keep it)
@@ -639,7 +642,26 @@ def _note_path(payload: dict) -> str:
     """Where a Bash call's injected Seeds are noted for its own PostToolUse hook; "" without a call id."""
     call = payload.get("tool_use_id")
     ok = payload.get("tool_name") == "Bash" and isinstance(call, str) and re.fullmatch(r"[\w-]{1,200}", call)
-    return os.path.join(tempfile.gettempdir(), f"claude-kit-seed-inject-{call}") if ok else ""
+    return os.path.join(tempfile.gettempdir(), f"{NOTE_PREFIX}{call}") if ok else ""
+
+
+def _prune_notes(directory: str) -> None:
+    """Sweep notes no PostToolUse hook took: the call was denied or failed. Best effort."""
+    cutoff, uid = time.time() - NOTE_STALE_SECONDS, getattr(os, "getuid", lambda: 0)()
+    try:
+        names = os.listdir(directory)
+    except OSError:
+        return
+    for name in names:
+        if not name.startswith(NOTE_PREFIX):
+            continue
+        path = os.path.join(directory, name)
+        try:
+            st = os.lstat(path)
+            if stat.S_ISREG(st.st_mode) and st.st_uid == uid and st.st_mtime < cutoff:
+                os.unlink(path)
+        except OSError:
+            pass
 
 
 def _leave_note(payload: dict, seeds: list[str]) -> None:
@@ -649,7 +671,8 @@ def _leave_note(payload: dict, seeds: list[str]) -> None:
             with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
                 json.dump(seeds, f)
         except OSError:
-            pass  # no note: the output guard blocks once, as without --inject
+            return  # no note: the output guard blocks once, as without --inject
+        _prune_notes(os.path.dirname(path))
 
 
 def _take_note(payload: dict) -> list[str]:
@@ -703,6 +726,7 @@ def decide_post(payload: dict, injected: bool = False) -> str:
     the transcript yet (observed live, 2.1.355), so the Seeds it noted for this call count as covered."""
     if payload.get("tool_name") != "Bash":
         return ""
+    covered = _take_note(payload) if injected else []  # before any early return: this hook is its only reader
     out = "\n".join(_strings(payload.get("tool_response")))
     if not has_seed_body(out):
         return ""  # fast path: no signature
@@ -719,9 +743,7 @@ def decide_post(payload: dict, injected: bool = False) -> str:
     unseen = unseen_seeds(seeds, scanned, extra, skip_denied=False)
     if unseen is None:
         return ""
-    if injected:
-        covered = _take_note(payload)
-        unseen = [s for s in unseen if s not in covered]
+    unseen = [s for s in unseen if s not in covered]
     # More Seed bodies than identified Seeds: some body is unidentified. Block that generically, but once
     # per transcript, so non-Seed YAML that merely has these keys (fixtures, diffs) cannot loop forever.
     bodies = len(SEED_KEYS[1].findall(out))
@@ -1165,6 +1187,51 @@ def _self_test() -> int:
                   and got["permissionDecisionReason"] == decide(read(seed, t_none)) and "additionalContext" not in got, True)
         check("post, no tool_response", decide_post({"tool_name": "Bash", "tool_input": {"command": "ls"}}), False)
 
+    # #976: writing a note sweeps stale ones (the temp dir here is the self-test's private one).
+    tmp = tempfile.gettempdir()
+    old, fresh, other, target, link = (os.path.join(tmp, n) for n in (
+        NOTE_PREFIX + "old", NOTE_PREFIX + "fresh", "other-old", "link-target", NOTE_PREFIX + "link"))
+    for f in (old, fresh, other, target):
+        Path(f).write_text("[]")
+    os.symlink(target, link)
+    past = time.time() - NOTE_STALE_SECONDS - 60
+    for f in (old, other, target, link):
+        os.utime(f, (past, past), follow_symlinks=False)
+    _leave_note({"tool_name": "Bash", "tool_use_id": "sweep"}, [])
+    check("an old note is pruned", os.path.exists(old), False)
+    check("a fresh note stays", os.path.exists(fresh), True)
+    check("an old file with another prefix stays", os.path.exists(other), True)
+    check("an old symlink is not a note", os.path.lexists(link), True)
+    real_listdir = os.listdir
+
+    def broken_listdir(_):
+        raise OSError("scan failed")
+
+    os.listdir = broken_listdir
+    try:
+        _leave_note({"tool_name": "Bash", "tool_use_id": "unswept"}, [])
+    finally:
+        os.listdir = real_listdir
+    check("a failed prune still leaves the note", os.path.exists(os.path.join(tmp, NOTE_PREFIX + "unswept")), True)
+
+    # A call whose output holds no Seed body still takes its own note: in --post, and on the hook's fast exit.
+    quiet = {"tool_name": "Bash", "tool_use_id": "quiet", "tool_input": {"command": "x"}, "tool_response": "3"}
+    note = os.path.join(tmp, NOTE_PREFIX + "quiet")
+    _leave_note(quiet, [])
+    decide_post(quiet, injected=True)
+    check("post without a Seed body takes the note", os.path.exists(note), False)
+    if shutil.which("jq"):
+        _leave_note(quiet, [])
+        hook = [str(HERE.parent / "hooks" / "seed-read-output-guard.sh")]
+        env = {**os.environ, "TMPDIR": tmp, "CLAUDE_PLUGIN_ROOT": str(HERE.parent), "CLAUDE_KIT_SEED_READ_GUARD": ""}
+        subprocess.run(hook, input=json.dumps(quiet), text=True, env=env, capture_output=True, timeout=30)
+        check("the hook without --inject leaves the note", os.path.exists(note), True)
+        subprocess.run(hook + ["--inject"], input=json.dumps(quiet), text=True, env=env, capture_output=True, timeout=30)
+        check("the hook's fast exit takes the note", os.path.exists(note), False)
+        check("the hook's fast exit takes no other note", os.path.exists(fresh), True)
+    else:
+        total += 3  # the hook does nothing without jq
+
     for args, stdin, want_out in (([], "not json{", False), (["--inject"], "not json{", False), (["--post"], "not json{", False), (["--post"], "[]", False)):
         total += 1
         p = subprocess.run([sys.executable, str(Path(__file__).resolve()), *args], input=stdin,
@@ -1192,7 +1259,9 @@ def _self_test() -> int:
 
 def main() -> int:
     if "--self-test" in sys.argv:
-        return _self_test()
+        with tempfile.TemporaryDirectory() as tmp:
+            tempfile.tempdir = tmp  # a note written by a case prunes this dir, never the real one
+            return _self_test()
     try:
         payload = json.load(sys.stdin)
         if isinstance(payload, dict):
