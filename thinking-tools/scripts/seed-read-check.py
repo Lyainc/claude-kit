@@ -635,12 +635,44 @@ def _run_metadata(seeds: list[str], script: Path, seconds: float) -> str:
     return text if len(text) <= INJECT_CHARS else ""
 
 
+def _note_path(payload: dict) -> str:
+    """Where a Bash call's injected Seeds are noted for its own PostToolUse hook; "" without a call id."""
+    call = payload.get("tool_use_id")
+    ok = payload.get("tool_name") == "Bash" and isinstance(call, str) and re.fullmatch(r"[\w-]{1,200}", call)
+    return os.path.join(tempfile.gettempdir(), f"claude-kit-seed-inject-{call}") if ok else ""
+
+
+def _leave_note(payload: dict, seeds: list[str]) -> None:
+    path = _note_path(payload)
+    if path:
+        try:
+            with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
+                json.dump(seeds, f)
+        except OSError:
+            pass  # no note: the output guard blocks once, as without --inject
+
+
+def _take_note(payload: dict) -> list[str]:
+    """Seeds whose metadata was really attached to this call. Never guessed from the files: the command
+    may have created or changed them since."""
+    path = _note_path(payload)
+    try:
+        with open(path, encoding="utf-8") as f:
+            seeds = json.load(f)
+        os.unlink(path)
+    except (OSError, ValueError):
+        return []
+    return seeds if isinstance(seeds, list) else []
+
+
 def inject(payload: dict, script: Path = HERE / "seed-relations.py", seconds: float = INJECT_SECONDS) -> dict:
     """PreToolUse hookSpecificOutput for Claude: the metadata itself, or the deny when it cannot be had."""
     unseen = _unseen_reads(payload)
     if not unseen:
         return {}
     text = _run_metadata(unseen, script, seconds)
+    if text:
+        _leave_note(payload, unseen)
     out = {"additionalContext": text} if text else \
         {"permissionDecision": "deny", "permissionDecisionReason": _deny_text(unseen)}
     return {"hookEventName": "PreToolUse", **out}
@@ -668,8 +700,7 @@ def _identify_seeds(command: str, out: str, cwd: str) -> list[str]:
 def decide_post(payload: dict, injected: bool = False) -> str:
     """Feedback text when a Bash call's OUTPUT holds a Seed body with no metadata on record.
     `injected`: the PreToolUse guard runs with `--inject`. What it attached to this very call is not in
-    the transcript yet (observed live, 2.1.355), so the Seeds it judged unseen then are taken as covered:
-    it either attached their metadata or denied the call, and a denied call has no output."""
+    the transcript yet (observed live, 2.1.355), so the Seeds it noted for this call count as covered."""
     if payload.get("tool_name") != "Bash":
         return ""
     out = "\n".join(_strings(payload.get("tool_response")))
@@ -688,8 +719,8 @@ def decide_post(payload: dict, injected: bool = False) -> str:
     unseen = unseen_seeds(seeds, scanned, extra, skip_denied=False)
     if unseen is None:
         return ""
-    if injected and unseen:
-        covered = _unseen_reads(payload)
+    if injected:
+        covered = _take_note(payload)
         unseen = [s for s in unseen if s not in covered]
     # More Seed bodies than identified Seeds: some body is unidentified. Block that generically, but once
     # per transcript, so non-Seed YAML that merely has these keys (fixtures, diffs) cannot loop forever.
@@ -1110,8 +1141,15 @@ def _self_test() -> int:
         check("another Seed is still unseen", decide(read(f"{specs}/hello.yaml", t_inj)), True)
         check("a tool result quoting the injection is not one", decide(read(seed, t_quote)), True)
         check("post, injected metadata counts", decide_post(post(f"cat {seed}", pref, t_inj)), False)
+        call = {"tool_use_id": f"selftest-{os.getpid()}"}
+        inject({**bash(f"cat {seed}", t_none), **call})
         check("post --inject, this call's own injection counts before it is on record",
-              decide_post(post(f"cat {seed}", pref, t_none), injected=True), False)
+              decide_post({**post(f"cat {seed}", pref, t_none), **call}, injected=True), False)
+        check("the note is used once", os.path.exists(_note_path({"tool_name": "Bash", **call})), False)
+        # PR #975 review: the command itself creates the Seed, so nothing was attached before it ran.
+        check("post --inject, a Seed with no injection for this call blocks",
+              decide_post({**post(f"cat {seed}", pref, t_none), **call}, injected=True), True)
+        check("a call id that is not a plain word gets no note", _note_path({"tool_name": "Bash", "tool_use_id": "../x"}), False)
         check("post without --inject still blocks it", decide_post(post(f"cat {seed}", pref, t_none)), True)
         check("post --inject, a read hidden from the first guard still blocks",
               decide_post(post(subst, pref, t_none), injected=True), True)
