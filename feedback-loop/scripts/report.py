@@ -76,10 +76,11 @@ EVENTS_DIR = resolve_events_dir()
 # https://platform.claude.com/docs/en/about-claude/pricing (all four rates)
 # https://platform.claude.com/docs/en/models/sonnet-5/overview (Sonnet 5 correction)
 # https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
+# Fable 5.2 and Opus/Sonnet 5.6 rates verified 2026-12-22 (about-claude/pricing).
 # IDs from 4.6 onward are dateless pinned snapshots; do not invent date aliases.
 # Haiku 4.5's exact dated ID is confirmed by the model-ID documentation above.
-# Cache reads are 0.025x input on Fable 5.1, 0.05x on Opus/Sonnet 5.5, and
-# 0.1x on these older models.
+# Cache reads are 0.025x input on Fable 5.1/5.2, 0.05x on Opus/Sonnet 5.5/5.6,
+# and 0.1x on the older models.
 # Rates are current sticker prices, not historical invoices; discounts, fast
 # mode, residency, and 1h TTL are outside this view's standard-rate convention.
 MODEL_PRICING = {
@@ -89,6 +90,9 @@ MODEL_PRICING = {
     "claude-sonnet-5":           {"input": 2.00,  "output": 10.00, "cache_write": 2.50,  "cache_read": 0.20},
     "claude-opus-5-5":           {"input": 4.00,  "output": 20.00, "cache_write": 5.00,  "cache_read": 0.20},
     "claude-sonnet-5-5":         {"input": 2.00,  "output": 10.00, "cache_write": 2.50,  "cache_read": 0.10},
+    "claude-opus-5-6":           {"input": 4.00,  "output": 20.00, "cache_write": 5.00,  "cache_read": 0.20},
+    "claude-sonnet-5-6":         {"input": 2.00,  "output": 10.00, "cache_write": 2.50,  "cache_read": 0.10},
+    "claude-fable-5-2":          {"input": 8.00,  "output": 40.00, "cache_write": 10.00, "cache_read": 0.20},
     # Haiku 4.5's real runtime model ID carries a date suffix, unlike the other
     # three (#510 item 1 / #511) — keyed on the exact string the SessionStart
     # hook payload emits.
