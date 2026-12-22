@@ -951,8 +951,8 @@ def case_token_cost_bracket_variant_matches_bare_key(errors: list[str]) -> None:
 def case_token_cost_exact_models(errors: list[str]) -> None:
     """Check all token-kind prices independently of the implementation table."""
     print("\ncase: token_cost_exact_models")
-    # Anthropic official pricing and model-ID docs, verified 2026-10-08.
-    # Sources are recorded next to MODEL_PRICING in report.py.
+    # Anthropic official pricing and model-ID docs, verified 2026-10-08
+    # (5.6 and Fable 5.2: 2026-12-22). Sources are recorded next to MODEL_PRICING in report.py.
     expected = {
         "claude-fable-5": (10.0, 50.0, 12.5, 1.0),
         "claude-fable-5-1": (10.0, 50.0, 12.5, 0.25),
@@ -961,6 +961,9 @@ def case_token_cost_exact_models(errors: list[str]) -> None:
         "claude-haiku-4-5-20251001": (1.0, 5.0, 1.25, 0.1),
         "claude-opus-5-5": (4.0, 20.0, 5.0, 0.2),
         "claude-sonnet-5-5": (2.0, 10.0, 2.5, 0.1),
+        "claude-opus-5-6": (4.0, 20.0, 5.0, 0.2),
+        "claude-sonnet-5-6": (2.0, 10.0, 2.5, 0.1),
+        "claude-fable-5-2": (8.0, 40.0, 10.0, 0.2),
     }
     for model, prices in expected.items():
         for variant in (model, model + "[1m]"):
@@ -979,7 +982,7 @@ def case_token_cost_invalid_extensions(errors: list[str]) -> None:
     """New versions, invented dates and unknown context markers never fall back."""
     print("\ncase: token_cost_invalid_extensions")
     models = (
-        "claude-opus-5-6", "claude-sonnet-5-6", "claude-opus-5-5-1",
+        "claude-opus-5-5-1",
         "claude-fable-5-1-1",  # Fable 5.1 is priced only by its exact ID.
         "claude-sonnet-5-20260601",  # Old test guessed this nonexistent snapshot.
         "claude-opus-5-20261008", "claude-opus-5-20260230",
@@ -988,7 +991,7 @@ def case_token_cost_invalid_extensions(errors: list[str]) -> None:
         "claude-sonnet-5-5-20260928", "claude-opus-5-garbage",
         "claude-opus-5[]", "claude-opus-5[2m]", "claude-opus-5[garbage]",
         "claude-opus-5[1m][1m]", "claude-opus-5[1m]-extra",
-        "claude-opus-5-6[1m]", "claude-made-up-9", "claude-made-up-9[1m]",
+        "claude-made-up-9", "claude-made-up-9[1m]",
         " claude-opus-5", "claude-opus-5\n", "", None, 5, True, [], {},
     )
     for model in models:
@@ -1040,7 +1043,7 @@ def case_token_cost_uncertainty_output(errors: list[str]) -> None:
     haiku = _meta_ev(model="claude-haiku-5-5[1m]", input_tokens=100_000)
     events = [
         _meta_ev(model="claude-opus-5-5", input_tokens=1_000_000), haiku,
-        _meta_ev(model="claude-opus-5-6", input_tokens=200_000),
+        _meta_ev(model="claude-made-up-9", input_tokens=200_000),
         _meta_ev(input_tokens=300_000),
         {}, {"meta": None}, _meta_ev(model="claude-opus-5-5", input_tokens=True),
     ]
