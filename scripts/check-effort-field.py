@@ -11,9 +11,9 @@ can't silently land without one.
 after measuring, on Opus 5 / Sonnet 5, that a SKILL.md `effort:` differing from the
 session's ambient effort regenerated the whole main-context messages cache (83% collapse
 rate when the value transitioned). #770 narrowed that finding: per the Claude Code docs,
-Opus/Sonnet 5.5 on a Claude subscription or Anthropic API key keep the cache across an
-effort change, while Bedrock, Google Cloud Agent Platform, the Claude apps gateway,
-CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS and HIPAA setups are the exceptions. So a skill's
+Fable 5.1+, Opus/Sonnet 5.5+ and Haiku 5.5 keep the cache across an effort change (on
+Bedrock, Google Cloud Agent Platform and the Claude apps gateway from Claude Code 2.1.347),
+and CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS and HIPAA setups are the only exceptions. So a skill's
 `effort:` is neither required nor banned — it is judged on quality and total usage, and
 check-skill-token-budget.py reports it without blocking. A subagent has no such cost in
 any environment: it runs in its own context, never touching the main cache, so #648's
