@@ -156,7 +156,6 @@ Layer 3: No warnings (fresh content)
 
 Pipeline tip: doc-concretize focuses on structure and content.
 doc-polish catches formatting and consistency issues.
-Consider running doc-polish after each doc-concretize session.
 ```
 
 ---

@@ -27,7 +27,6 @@ Kinds this plugin generates, and their owners:
 | `finding` | Discovery Report `findings[]` item | `skills/unknown-discovery/templates/DISCOVERY_REPORT.md` |
 | `goal-check`, `constraint-check`, `success-check`, `context-check` | build-spec clarity rubric rows | `skills/build-spec/reference.md` §1 |
 | `depth-check` | unknown-discovery Depth rubric rows | `skills/unknown-discovery/reference.md` |
-| `segment` | doc-concretize final-check segment markers | `skills/doc-concretize/SKILL.md` |
 
 Choose a kind from what the item actually is. Do not add a kind no generator emits, and do not
 fold different kinds into one (a constraint is not a `feature`). Things that are better known by

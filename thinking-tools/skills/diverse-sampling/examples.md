@@ -329,7 +329,7 @@ Phase 1-B: VS generates 5 distinct authoring directions, e.g.
   - 시간대 분산 팀의 하루 타임라인 서사
 Phase 2-B: Weighted random → "안티패턴 대조" 방향 선택
 Phase 3-B: Sub-call doc-concretize (Skill tool) with the selected
-           direction as seed → recursive-concretization authoring
+           direction as seed → document authoring
 ```
 
 **Output** (structured document authored by doc-concretize):
@@ -337,7 +337,7 @@ Phase 3-B: Sub-call doc-concretize (Skill tool) with the selected
 # 원격근무 팀의 비동기 협업 문화
 
 ## 동기 협업이 무너지는 지점
-...(doc-concretize가 재귀적 구체화로 저작한 본문)...
+...(doc-concretize가 저작한 본문)...
 
 ───
 *작성 다양성: 5개 방향 중 "안티패턴 대조" 선택 → doc-concretize 구체화*

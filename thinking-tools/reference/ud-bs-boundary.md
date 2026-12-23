@@ -18,7 +18,7 @@
 
 diverse-sampling(창의적 대안 생성) / expert-panel(다관점 평가) / adversarial-review(단일 주장
 공격) / doc-concretize(자유 서술 문서화)는 이 축 바깥이다 — 넷 다 "답의 모양"이 아니라 "인터뷰
-자체를 하는가"에서 이미 갈린다. doc-concretize는 재귀적 글쓰기이지 Y/N 체크리스트 인터뷰가
+자체를 하는가"에서 이미 갈린다. doc-concretize는 글쓰기이지 Y/N 체크리스트 인터뷰가
 아니다. 다만 "구체화"라는 단어 하나가 build-spec 쪽과 겹쳐 보이는 문제는 실제로 있었다 — 아래
 "구체화" 단어의 귀속 참조 (#431).
 
