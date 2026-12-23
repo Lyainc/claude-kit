@@ -36,10 +36,10 @@ domain: "tech"
 brownfield: true
 refine_generation: 0
 lifecycle:
-  state: "paused"
-  outcome: null
-  reason: "사용자가 결정 전까지 paused 생성으로 확정한 잔여 요구다. 재개 승인과 필요한 설계·측정 결정 전에는 자동 실행 후보로 적용하지 않는다."
-  approved_by: "2026-10-11 실제 사용자 답변: 수정한 계획대로 8개 Seed와 3개 이슈 작업으로 확정 (추천). 질문에서 #835·#814 active, #741·#824·#812·#769·#708·#770 paused, 새 8개는 독립 Seed이며 부분 선행 조건은 제약·완료조건으로 표현한다고 명시했다."
+  state: "closed"
+  outcome: "discontinued"
+  reason: "2026-10-20 검증에서 반복 호출 신호로는 정상적인 별도 작업과 낭비를 구분하지 못했고, 로그에 오류 지문과 리뷰 대상 정보가 없다. 임계값을 정할 신호가 없어 구현하지 않고 종료한다."
+  approved_by: "2026-12-23 실제 사용자 지시: '작업 시작' (#741을 not planned로 닫고 이 Seed도 함께 종료 처리할지 물은 데 대한 답)"
   evidence:
     commit: null
     items: []
