@@ -15,7 +15,7 @@ adapters are tracked separately in [local-harness #23](https://github.com/Lyainc
 | adversarial-review | Stress-testing a specific claim through adversarial rounds | Routine code review; multi-position consensus; whole-document mechanical checks |
 | unknown-discovery | Surfacing unknowns and blind spots through interview | A settled build target's Seed → build-spec; every mention of “missing” |
 | build-spec | Main-agent interview crystallizing a chosen build target into a YAML Seed; approved lifecycle authoring | Whole-workflow delegation; open-ended discovery; prose document; implementation |
-| doc-concretize | Authoring a new structured Markdown document | Existing-document inspection → doc-polish; substantive rewrite → ordinary editing |
+| doc-concretize | Authoring a finished document from an idea, source material or a rough draft | Existing-document inspection → doc-polish; substantive rewrite → ordinary editing |
 | doc-polish | Inspecting existing Markdown; optional nonsemantic --fix | Rewriting meaning/structure; design verdicts; code/configuration changes |
 | issue-raise | Authoring and filing one requested work issue | Spec discovery; retro's observed-waste issue workflow; filing without authority |
 | next-goal | Writing a requested handoff or selecting worthwhile follow-up and its completion condition | Session cleanup, retro, implementing the selected goal |

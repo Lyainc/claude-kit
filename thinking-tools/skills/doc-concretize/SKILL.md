@@ -2,10 +2,11 @@
 name: doc-concretize
 
 description: |
-  Create a new structured Markdown document through recursive concretization and a separate
-  final check. Use doc-polish for inspecting existing docs, ordinary editing for substantive
-  rewrites, and build-spec for YAML specs. A request to clarify an answer or edit configuration
-  does not invoke this document workflow.
+  Write a finished document from an idea, source material or a rough draft: lead with what the
+  reader must understand or decide, keep the source's grounds and conditions, and check the result
+  against the source. Use doc-polish for inspecting existing docs, ordinary editing for rewriting a
+  file already in place, and build-spec for YAML specs. A request to clarify an answer or edit
+  configuration does not invoke this document workflow.
 
   Trigger when user mentions: 구체화, 문서화, 체계적 정리, 개념 정리, 아이디어 문서화, 글로 정리,
   doc-concretize, concretize, "이 개념을 문서로 정리해줘".
@@ -19,8 +20,6 @@ allowed-tools: Read AskUserQuestion WebFetch Agent
 When Codex invokes this skill, read [the portability contract](../../reference/codex-portability.md)
 first. Its Codex rules override Claude-only mechanics below; Claude Code ignores this section.
 
-Transform abstract concepts into concrete, well-structured documentation through recursive writing and rigorous verification.
-
 ## Language Behavior
 
 Write user-facing output in Korean; if the user writes in English, answer in English.
@@ -28,150 +27,65 @@ Exception: the document you write follows the user-specified language, else the 
 (mixed input: the dominant language); if the user provides a reference document, match its language
 and tone.
 
-## Prerequisites
+## Before writing
 
-- Abstract concept or idea to concretize
-- (Optional) Reference document for style matching
-- (Optional) Specific format/structure request
+Read all the material the user gave (Read for files). Settle who reads the document and what they
+must understand or decide after it. Take this from the request and the material; do not ask for what
+is already there.
 
-## Core Workflow
+Fill gaps in this order:
 
-### Phase 1: Concept Analysis
+1. Ask (AskUserQuestion) only when the answer changes what the document means: the decision being
+   requested, scope, budget, approval conditions, or sources that contradict each other.
+2. Mark what stays unanswered as undecided, in the document where it matters. Never settle it by
+   guessing.
+3. Look outside (WebFetch) only for public facts the document needs, and say where they came from.
+   General outside material never stands in for the user's internal facts.
 
-1. Decompose core concepts and identify relationships between them
-2. Identify semantic units (3-7 chunks) for document structure
-3. Determine logical order and dependencies
-4. Estimate output length:
-      - If < 800 chars → switch to standard writing (skip this skill)
-      - If 800-2000 chars → **Quick Mode**: compress to Phase 1 → Phase 3 (skip Phase 2, Phase 4 reduced to single review pass)
-      - If > 2000 chars → **Full Mode**: execute all phases
-5. If reference document exists, analyze and record its style
+## Writing
 
-**Mandatory State Tracking** *(Internal Only, not shown to users)*: keep a JSON object with
-`segments` (`id`, `name`, `status`, `depends_on`), `current`, `style_ref`, and `quality_gate`
-(schema: `reference.md` §State Tracking JSON Schema).
+- **Lead with the point.** Open with what the reader must understand or decide, then the grounds. Use
+  another order when the user asks for it or the conclusion makes no sense without its background.
+- **Keep the author's position.** Do not turn an approval request into a hold or a list of options,
+  and do not add a request the material does not make. Facts against the position stay in.
+- **Cut repetition, not grounds.** Numbers, units, actors, dates, conditions, exceptions and
+  uncertainty keep their meaning through any shortening. Choose what stays by how much it matters to
+  the reader's decision, not by how much room the source gave it.
+- **Add no claims.** No new causes, evidence, analogies or stronger wording. When the reader needs it
+  to judge, say in a sentence why a fact matters, using only links the material supports.
+- **One name per concept**, in headings, body, tables and labels alike.
+- **Connect sentences.** Keep cause, condition and result together instead of chopping them into short
+  sentences. Use lists for parallel items, order and comparison only.
+- **Match emphasis to importance**, above all in HTML: the largest or strongest element carries what
+  the reader needs most, and a condition that decides the matter is never only in a fold, tab or
+  tooltip. Layout, styling and interaction belong to the tool that builds the page.
+- **Make it stand alone.** Put the background and terms the reader needs in the document rather than
+  pointing to another one.
 
-**Quality Gate**: Concepts decomposed + relationships mapped + segments defined → proceed
+When the request is only an idea, there is no source to protect: develop it with what you know, and
+mark anything about the user's own situation that they did not say as an assumption.
 
-### Quick Mode (800-2000 chars)
+Write Markdown unless the user names another format.
 
-Phase 1, then Phase 3 (no Phase 2: use linear ordering; the isolated final Verify still runs after
-assembly), then a Phase 4 single completeness review pass (no adversarial check or self-critique
-questions), then Phase 5 Basic Polish.
+## Final check
 
-### Phase 2: Structure Design
+Before handing it over, have a **separate Agent subagent** compare the document with the material:
+the context that wrote a draft tends to pass it. Give it the document, the original material (or the
+user's request, when there is no other material) and one line on the reader and purpose, never your
+drafting reasons. It quotes each line that fails one of these:
 
-Plan the hierarchy (sections, subsections, flow), the ordering strategy (chronological,
-priority-based, conceptual progression), and resolve dependencies so prerequisites precede
-dependents. **Quality Gate**: structure and ordering defined → Phase 3.
+1. A ground, number, condition, exception or limit was lost or changed.
+2. A claim, cause or certainty is not in the material (from an idea alone: an assumption about the
+   user's situation is stated as fact).
+3. Order or emphasis hides what the reader needs, or the text contradicts itself.
+4. One concept goes by several names.
 
-### Phase 3: Content Build
+Correct what it got right, then finish; do not loop. If the Agent call fails, or returns only idle
+notifications and no final text after one re-request, make the same comparison yourself and tell the
+user the check was not isolated.
 
-For each segment:
+## Output
 
-```
-[Build]
-1. Load context from previous sections
-2. Draft current section
-   - One idea per sentence
-   - No detail omission
-   - Clear subject-predicate structure
-   - Fact uncertain → call AskUserQuestion or WebFetch
-```
-
-A per-segment self-check on top of this draft would be written and checked by the same context —
-exactly the self-verification loop that lets a draft pass its own bar. So drafting stops at
-[Build]; verification happens once, below, over the assembled whole.
-
-**Isolated final Verify** (required before the document is handed to the user): once all segments
-are drafted, run this 4-item checklist over the whole document in a **separate Agent subagent** —
-pass only `{the assembled document + the intent/audience one-liner + the 4 Verify items}`, and
-never the drafting rationale:
-
-```
-□ Logical connection between sections?
-□ No contradictions or redundancy?
-□ Consistent tone and manner?
-□ Reference style maintained? (if applicable)
-```
-
-Prefix each segment in that document with its own marker — `[segment-1] {segment title}`,
-`[segment-2] ...` — because without them the subagent guesses segment boundaries from headings, which is
-not the same partition. It returns pass/fail per `segment-{n}` plus the failing line. One call per
-document, not per segment. **Agent call fails / no response** → verify inline against the same
-checklist and tell the user the final pass was not isolated. A subagent that returns only idle
-notifications and no final text after one re-request counts as unavailable and takes this same
-fallback — never wait on it further.
-
-**[Reflect]** — fires only on an isolated-Verify failure, never per segment:
-- All `segment-{n}` passed → document is done
-- 1-2 `segment-{n}` failed → revise the failing segment(s) and re-run the isolated Verify (max 3 attempts)
-- 3+ `segment-{n}` failed → rewrite the failing segment(s) entirely
-
-**Critical Issues** (require user approval):
-- Core premise has multiple interpretations
-- Conflicting information discovered
-- Sensitive claims or judgments involved
-
-**Quality Gate**: All segments drafted + isolated Verify passed for all `segment-{n}` → proceed
-
-### Phase 4: Completeness Check
-
-1. **Full Read**: Review entire document from start to end
-2. **Self-Critique**: Answer these mandatory questions:
-   - What claims lack sufficient evidence?
-   - What important perspectives or counterarguments are missing?
-   - What parts are unnecessarily long or repetitive?
-   - What content diverges from the original request?
-3. **Logical Gap Detection**: Identify missing connections, unsupported claims, or contradictions
-4. **Adversarial Check**: Generate at least one counter-argument to main claims
-5. **Intent Verification**: Confirm alignment with original request
-6. **Missing Content Check**: Ensure all core concepts are covered
-
-**Quality Gate**: All logical gaps addressed + no contradictions + all critical content present → proceed
-
-### Phase 5: Basic Polish
-
-**Grammar & Spelling** (mandatory):
-- Fix spacing, spelling, particle errors
-
-**Reference Style Maintenance** (if applicable):
-- Reflect user's tone and style from reference document
-- Confirm with user if tone change is necessary
-
-**Quality Gate**: No grammar errors + reference style maintained → complete
-
-## Tool Usage
-
-AskUserQuestion clarifies ambiguous concepts and Critical Issues; WebFetch fact-checks numbers,
-quotes, and external info; Agent runs the isolated final Verify over the assembled document
-(document + 4 Verify items in, per-segment pass/fail out); Read loads a reference document.
-
-## Output Format
-
-```
-[Completed Document]
-
-───
-*N개 섹션 작성 완료 · 검토 통과*
-```
-
-**Conditional Footer Variants**:
-
-- With style reference: `*N개 섹션 작성 완료 · 검토 통과 · 스타일: [reference]*`
-- With revisions: `*N개 섹션 작성 완료 · 검토 통과 (N회 수정)*`
-
-**Fallback Output** (if process fails):
-
-- Korean: `일반 응답으로 대체되었습니다.`
-- English: `Falling back to standard response.`
-
-## Expression Quality Enhancement
-
-`doc-concretize` is the Writer (content: logic, structure, completeness); for expression quality
-run `doc-polish` afterwards.
-
-## References
-
-- **Detailed procedures**: See [reference.md](reference.md)
-- **Examples**: See [examples.md](examples.md)
+Hand over the document alone: no drafting notes, completion footer or remarks about the process
+inside it. Outside the document, in a few lines, report only what applies: undecided points, any
+substantive content you left out and where it was in the material, and a check that was not isolated.
