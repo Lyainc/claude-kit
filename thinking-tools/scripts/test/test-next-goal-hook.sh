@@ -1,23 +1,13 @@
 #!/usr/bin/env bash
-# next-goal candidate-pool hook + next-candidate.py regression (#517).
+# next-goal on-demand candidate-pool regression (#517).
 #
-# Two failure shapes this pins, both of which are silent in production:
-#
-# 1. **The matcher stops matching.** Plugin skills arrive as `plugin:skill`, machine skills
-#    bare. The hook was ported from a machine-level one keyed on the bare name, and #406
-#    recorded that carrying that key over unchanged makes the hook NEVER fire — a hook that
-#    never fires looks exactly like a hook with nothing to say.
-#
-# 2. **A failed backlog lookup reads as an empty backlog.** "no open issues" and "could not
-#    look" lead to opposite decisions, so collapsing them into one blank section is how a
-#    missing `gh` gets read as a groomed backlog. Same class as #443/#447.
-#
-# Deterministic: `gh` is stubbed on PATH, so no network and no real backlog is consulted.
+# A failed backlog lookup must never look like an empty backlog. The collector
+# supplies data only, and invoking the skill must no longer prefetch it.
+# Deterministic: gh is stubbed on PATH, so no real backlog is consulted.
 
 set -uo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"   # thinking-tools/
-hook="${root}/hooks/next-goal-context.sh"
 script="${root}/scripts/next-candidate.py"
 
 pass=0
@@ -62,38 +52,18 @@ make_stub() {  # $1 = body
   chmod +x "$stub_dir/gh"
 }
 
-fire() {  # $1 = skill name, $2 = cwd; echoes hook stdout
-  printf '{"tool_name":"Skill","tool_input":{"skill":"%s"},"cwd":"%s"}' "$1" "$2" \
-    | CLAUDE_PLUGIN_ROOT="$root" bash "$hook" 2>/dev/null
-}
+# === 1. no automatic Skill prefetch ================================================
+check "retired hook file is absent" "$([ -e "$root/hooks/next-goal-context.sh" ] && echo present || echo absent)" "absent"
+check "no candidate collector is registered as a hook" "$(jq -r '[.hooks[][] | .hooks[] | select(.command | test("next-goal-context|next-candidate"))] | length' "$root/.claude-plugin/plugin.json")" "0"
 
-# === 1. matcher ====================================================================
-out="$(fire "thinking-tools:next-goal" "$tmp/gh")"
-check "qualified skill name fires" "$([ -n "$out" ] && echo yes || echo no)" "yes"
+# === 2. local-only collection never fetches the backlog =============================
+make_stub "echo called >> '$tmp/gh-calls'; echo '[]'"
+out="$(env PATH="$stub_dir:$PATH" python3 "$script" --cwd "$tmp/gh" --local-only 2>/dev/null)"
+check "local-only collection does not call gh" "$([ -e "$tmp/gh-calls" ] && echo called || echo none)" "none"
+check "local-only collection reports an unqueried backlog" "$(printf '%s' "$out" | grep -c '조회 안 함')" "1"
+check "local-only collection has chain depth" "$(printf '%s' "$out" | grep -c '체인 깊이')" "1"
 
-out="$(fire "next-goal" "$tmp/gh")"
-check "bare skill name fires" "$([ -n "$out" ] && echo yes || echo no)" "yes"
-
-out="$(fire "thinking-tools:expert-panel" "$tmp/gh")"
-check "other skill stays silent" "$([ -n "$out" ] && echo yes || echo no)" "no"
-
-out="$(printf '{"tool_name":"Bash","tool_input":{"command":"ls"},"cwd":"%s"}' "$tmp/gh" \
-  | CLAUDE_PLUGIN_ROOT="$root" bash "$hook" 2>/dev/null)"
-check "non-Skill tool stays silent" "$([ -n "$out" ] && echo yes || echo no)" "no"
-
-# === 2. kill switch ================================================================
-out="$(printf '{"tool_name":"Skill","tool_input":{"skill":"next-goal"},"cwd":"%s"}' "$tmp/gh" \
-  | CLAUDE_KIT_NEXT_CANDIDATE_DISABLE=1 CLAUDE_PLUGIN_ROOT="$root" bash "$hook" 2>/dev/null)"
-check "kill switch silences" "$([ -n "$out" ] && echo yes || echo no)" "no"
-
-# === 3. output shape ===============================================================
-out="$(fire "next-goal" "$tmp/gh")"
-event="$(printf '%s' "$out" | jq -r '.hookSpecificOutput.hookEventName' 2>/dev/null)"
-check "emits PreToolUse envelope" "$event" "PreToolUse"
-has_decision="$(printf '%s' "$out" | jq -r 'has("permissionDecision") or (.hookSpecificOutput|has("permissionDecision"))' 2>/dev/null)"
-check "never grants permission" "$has_decision" "false"
-
-# === 4. backlog failure is never an empty backlog ==================================
+# === 3. backlog failure is never an empty backlog ==================================
 # A repo with no GitHub remote: reported as not-consulted, not as zero issues.
 got="$(python3 "$script" --cwd "$tmp/plain" 2>/dev/null | grep -c '조회 안 함')"
 check "no remote -> '조회 안 함'" "$got" "1"
@@ -113,19 +83,17 @@ out="$(env PATH="$stub_dir:$PATH" python3 "$script" --cwd "$tmp/gh" 2>/dev/null)
 check "genuinely empty -> '실제로 비어'" "$(printf '%s' "$out" | grep -c '실제로 비어')" "1"
 check "genuinely empty is not a failure line" "$(printf '%s' "$out" | grep -c '조회')" "0"
 
-# === 5. payload carries data, not verdicts =========================================
+# === 4. collector carries data, not verdicts =========================================
 # The impact floor / re-pick / disclose-your-pool rules belong to SKILL.md alone; shipping
 # them in the payload too is duplication across the boundary (claude-kit-boundary altitude).
 make_stub 'echo "[]"'
-ctx="$(printf '{"tool_name":"Skill","tool_input":{"skill":"next-goal"},"cwd":"%s"}' "$tmp/gh" \
-  | env PATH="$stub_dir:$PATH" CLAUDE_PLUGIN_ROOT="$root" bash "$hook" 2>/dev/null \
-  | jq -r '.hookSpecificOutput.additionalContext' 2>/dev/null)"
+ctx="$(env PATH="$stub_dir:$PATH" python3 "$script" --cwd "$tmp/gh" 2>/dev/null)"
 for verdict in '임팩트 바닥' '다시 고르세요' '밝히세요' '반드시 비교'; do
   check "payload omits verdict [$verdict]" "$(printf '%s' "$ctx" | grep -c "$verdict")" "0"
 done
 
-# === 6. gh-open-issues cache is written, never read (#528 cache, #638 fix) =========
-# Test 4's "genuinely empty" call above already populated $tmp/gh's shared cache
+# === 5. gh-open-issues cache is written, never read (#528 cache, #638 fix) =========
+# Test 3's "genuinely empty" call above already populated $tmp/gh's shared cache
 # (.claude-kit/cache/gh-open-issues.json) with a successful EMPTY-backlog fetch, and it
 # is seconds old — fresh by any TTL. That empty cache is the #638 shape exactly: retro's
 # dedup writes it, retro/session-close then create issues, and this script runs last. So
@@ -147,23 +115,18 @@ check "the stale empty cache is not served" "$(printf '%s' "$out" | grep -c '실
 got="$(env PATH="$no_gh_dir" python3 "$script" --cwd "$tmp/gh" 2>/dev/null | grep -c '조회 못 함')"
 check "an unreachable gh is reported as such, never papered over by the cache" "$got" "1"
 
-# === report ========================================================================
-# Invocation fetches the open backlog (restored 2026-09-16, claude-kit #757 — a same-day
-# regression had the hook pass --local-only, silently turning P9's ③ reselection into an
-# alarm with nothing left to act on it). The fetch is lightened, not the removed heavy one:
-# open_issues() only requests `body` when this session actually touched paths in the window
-# (see test-next-candidate.py for that half); this fixture's own "init" commit is inside the
-# default 12h window, so body IS requested here and gh is expected to be called.
+# === 6. on-demand full collection fetches the backlog ==============================
+# #757 — full collection must still fetch the live backlog; its body field is requested
+# only if the session touched paths in the window (see test-next-candidate.py).
 make_stub "echo called >> '$tmp/gh-calls'; echo '[]'"
-printf '{"tool_name":"Skill","tool_input":{"skill":"next-goal"},"cwd":"%s"}' "$tmp/gh" \
-  | env PATH="$stub_dir:$PATH" CLAUDE_PLUGIN_ROOT="$root" bash "$hook" > "$tmp/hook-local.json"
-check "invocation hook fetches the backlog" "$([ -e "$tmp/gh-calls" ] && echo called || echo none)" "called"
-check "empty backlog renders as genuinely empty, not unconsulted" "$(jq -r '.hookSpecificOutput.additionalContext' "$tmp/hook-local.json" | grep -c '실제로 비어')" "1"
+out="$(env PATH="$stub_dir:$PATH" python3 "$script" --cwd "$tmp/gh" 2>/dev/null)"
+check "full collection fetches the backlog" "$([ -e "$tmp/gh-calls" ] && echo called || echo none)" "called"
+check "empty backlog renders as genuinely empty, not unconsulted" "$(printf '%s' "$out" | grep -c '실제로 비어')" "1"
 
-# === 7. maintenance-ratio metric is injected (#755) ================================
+# === 7. maintenance-ratio metric is collected (#755) ================================
 # The fixture repo's own "init" commit touched f.txt, not a SKILL.md/agents body, so the
 # metric line must appear (any repo with at least one commit has a well-defined ratio).
-check "payload carries the maintenance-ratio metric" "$(jq -r '.hookSpecificOutput.additionalContext' "$tmp/hook-local.json" | grep -c '유지보수 비율')" "1"
+check "collector carries the maintenance-ratio metric" "$(printf '%s' "$out" | grep -c '유지보수 비율')" "1"
 
 # === 8. open PR links on backlog lines (#880) =======================================
 # `issue list` and `pr list` answer differently: #10 is closed by an open PR, #11 is not.
@@ -191,7 +154,7 @@ check "failed PR lookup still lists the issues" "$(printf '%s' "$out" | grep -c 
 check "failed PR lookup marks no PR link" "$(printf '%s' "$out" | grep -c '← PR')" "0"
 
 if [ "$fail" -eq 0 ]; then
-  echo "OK: all ${pass} next-goal-hook cases passed"
+  echo "OK: all ${pass} next-goal collector cases passed"
   exit 0
 fi
 echo "FAILED: ${fail} of $((pass + fail)) cases" >&2

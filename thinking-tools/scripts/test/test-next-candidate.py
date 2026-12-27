@@ -2,7 +2,7 @@
 """Unit tests for next-candidate.py's chain_depth()/top_areas() edge cases (#521).
 
 test-next-goal-hook.sh only exercises these through single-commit e2e fixtures
-routed via the hook, so three edges chain_depth's own docstring documents as load-bearing
+from direct collector calls, so three edges chain_depth's own docstring documents as load-bearing
 were never directly asserted: zero commits, a bare root file's `·` prefix, and multi-area
 branching (including a commit whose changed files span more than one area).
 
@@ -237,8 +237,7 @@ def check_maintenance_ratio_merge_commit() -> list[str]:
 
 def check_open_issues_body_requested_only_when_needed() -> list[str]:
     """`gh issue list` must request `body` only when the caller says it needs it (#757 —
-    fetching body for the whole open backlog was the dominant cost of the hook's default
-    fetch; the hook had been fixed by skipping the fetch outright instead of lightening it).
+    fetching body for the whole open backlog was the dominant cost of full collection).
 
     Asserts on the actual `gh` invocation args, not on rendered prose, so a future change that
     keeps the words right but re-widens the fetch still fails this.

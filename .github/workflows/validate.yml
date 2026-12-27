@@ -203,7 +203,6 @@ jobs:
         run: |
           python3 scripts/test/test-shell-hook-syntax.py
           bash -n thinking-tools/hooks/session-start-welcome.sh
-          bash -n thinking-tools/hooks/next-goal-context.sh
           bash -n scripts/rules-checklist-hook.sh
           uv run --no-project python3 scripts/test/test-rules-checklist-hook.py
           bash -n scripts/worktree-isolation-guard.sh
@@ -396,18 +395,17 @@ jobs:
           bash thinking-tools/scripts/test/test-session-start-welcome.sh
           echo "session-start-welcome OK"
 
-      - name: Run next-goal candidate-pool hook regression
+      - name: Run next-goal on-demand candidate-pool regression
         run: |
-          # #517 — matcher must fire on the qualified plugin skill name (#406: porting the
-          # bare machine key makes it never fire), and a failed backlog lookup must never
-          # render as an empty backlog. gh is stubbed on PATH, so this needs no network.
+          # #517 — no automatic prefetch, local-only skips gh, full collection fetches live.
+          # A failed lookup must never render as empty. gh is stubbed on PATH.
           bash thinking-tools/scripts/test/test-next-goal-hook.sh
-          echo "next-goal-hook OK"
+          echo "next-goal collector OK"
 
       - name: Run next-candidate chain_depth/top_areas unit tests
         run: |
           # #521 — direct edge coverage (0 commits, root-file `·` prefix, multi-area
-          # branching) the e2e hook test above only exercises indirectly.
+          # branching) the e2e collector test above only exercises indirectly.
           python3 thinking-tools/scripts/test/test-next-candidate.py
           echo "next-candidate unit tests OK"
 
