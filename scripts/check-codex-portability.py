@@ -74,11 +74,20 @@ QUESTION_OVERRIDES = {
 
 # Safety is independent of abbreviation; rules must be present in their owning section.
 NEXT_GOAL_SECTIONS = {
+    "handoff": "## Direct handoff",
     "skill": "## Phase 2 — Condition",
     "safety": "## Source safety",
     "abbreviation": "## Abbreviation",
 }
+NEXT_GOAL_SKILL_SECTIONS = {"handoff", "skill"}  # owned by SKILL.md; the rest by reference.md
 NEXT_GOAL_CONDITION_RULES = {
+    "direct handoff routing": ("handoff", (
+        "go straight to Phase 2", "Skip ranking, backlog lookup, JSON and the pick display",
+        "Seed work (even a missing path) and candidate switches use Phase 1",
+    )),
+    "direct handoff eligibility": ("handoff", (
+        "An open closing PR means held, failed lookup means unverified",
+    )),
     "source-less fallback": ("skill", (
         "source-less `session`/`backlog`: full problem, state, resume point, files and criteria",
         "Never create a source just for brevity",
@@ -142,7 +151,7 @@ def _heading_section(text: str, heading: str) -> str:
 
 def check_next_goal_condition(skill: str, reference: str) -> list[str]:
     sections = {
-        name: _heading_section(skill if name == "skill" else reference, heading)
+        name: _heading_section(skill if name in NEXT_GOAL_SKILL_SECTIONS else reference, heading)
         for name, heading in NEXT_GOAL_SECTIONS.items()
     }
     normalized = {source: " ".join(text.split()) for source, text in sections.items()}
@@ -213,12 +222,12 @@ def question_self_test() -> int:
     condition_lines = {label: " ".join(phrases) for label, (_, phrases) in NEXT_GOAL_CONDITION_RULES.items()}
     condition = {"skill": "", "reference": ""}
     for source, heading in NEXT_GOAL_SECTIONS.items():
-        condition["skill" if source == "skill" else "reference"] += heading + "\n" + "\n".join(
+        condition["skill" if source in NEXT_GOAL_SKILL_SECTIONS else "reference"] += heading + "\n" + "\n".join(
             condition_lines[label] for label, (owner, _) in NEXT_GOAL_CONDITION_RULES.items() if owner == source
         ) + "\n"
     cases.append(("complete next-goal condition passes", not check_next_goal_condition(**condition)))
     for label, (source, _) in NEXT_GOAL_CONDITION_RULES.items():
-        owner = "skill" if source == "skill" else "reference"
+        owner = "skill" if source in NEXT_GOAL_SKILL_SECTIONS else "reference"
         changed = {**condition, owner: condition[owner].replace(condition_lines[label], "")}
         cases.append((f"next-goal loss of {label} fails", bool(check_next_goal_condition(**changed))))
     for source, before, after in (
@@ -348,13 +357,6 @@ def check(root: Path) -> list[str]:
             errors.append("thinking-tools/next-goal: missing condition reference")
         else:
             errors.extend(check_next_goal_condition(text, condition_reference))
-        handoff = " ".join(_heading_section(text, "## Direct handoff").split())
-        if not all(rule in handoff for rule in (
-            "go straight to Phase 2", "Skip ranking, backlog lookup, JSON and the pick display",
-            "Seed work (even a missing path) and candidate switches use Phase 1",
-            "An open closing PR means held, failed lookup means unverified",
-        )):
-            errors.append("thinking-tools/next-goal: missing direct handoff or eligibility safeguards")
         if ("one plain `GOAL` paragraph" not in text or "a `/goal ` fence if the CLI offers `/goal`" not in text
                 or "one plain `START` paragraph" not in text
                 or "Do not load Claude runtime details in Codex." not in text

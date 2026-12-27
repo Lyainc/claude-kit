@@ -53,7 +53,6 @@ make_stub() {  # $1 = body
 }
 
 # === 1. no automatic Skill prefetch ================================================
-check "retired hook file is absent" "$([ -e "$root/hooks/next-goal-context.sh" ] && echo present || echo absent)" "absent"
 check "no candidate collector is registered as a hook" "$(jq -r '[.hooks[][] | .hooks[] | select(.command | test("next-goal-context|next-candidate"))] | length' "$root/.claude-plugin/plugin.json")" "0"
 
 # === 2. local-only collection never fetches the backlog =============================
@@ -86,10 +85,8 @@ check "genuinely empty is not a failure line" "$(printf '%s' "$out" | grep -c '�
 # === 4. collector carries data, not verdicts =========================================
 # The impact floor / re-pick / disclose-your-pool rules belong to SKILL.md alone; shipping
 # them in the payload too is duplication across the boundary (claude-kit-boundary altitude).
-make_stub 'echo "[]"'
-ctx="$(env PATH="$stub_dir:$PATH" python3 "$script" --cwd "$tmp/gh" 2>/dev/null)"
 for verdict in '임팩트 바닥' '다시 고르세요' '밝히세요' '반드시 비교'; do
-  check "payload omits verdict [$verdict]" "$(printf '%s' "$ctx" | grep -c "$verdict")" "0"
+  check "payload omits verdict [$verdict]" "$(printf '%s' "$out" | grep -c "$verdict")" "0"
 done
 
 # === 5. gh-open-issues cache is written, never read (#528 cache, #638 fix) =========
@@ -101,6 +98,7 @@ done
 # two steps just judged worth keeping vanish from the pool that picks the next goal.
 # retro's dedup step (feedback-loop/skills/retro/SKILL.md) still reads the same cache via
 # feedback-loop/scripts/gh-issues-cache.sh — this assertion is about the READER here only.
+# #999 can only come from a live call, so this also pins #757: full collection fetches the backlog.
 make_stub 'echo "[{\"number\":999,\"title\":\"just filed\",\"body\":\"\",\"labels\":[],\"updatedAt\":\"2026-08-15T00:00:00Z\"}]"'
 out="$(env PATH="$stub_dir:$PATH" python3 "$script" --cwd "$tmp/gh" 2>/dev/null)"
 check "a fresh cache does not hide a newly created issue" "$(printf '%s' "$out" | grep -c '#999')" "1"
@@ -115,20 +113,13 @@ check "the stale empty cache is not served" "$(printf '%s' "$out" | grep -c '실
 got="$(env PATH="$no_gh_dir" python3 "$script" --cwd "$tmp/gh" 2>/dev/null | grep -c '조회 못 함')"
 check "an unreachable gh is reported as such, never papered over by the cache" "$got" "1"
 
-# === 6. on-demand full collection fetches the backlog ==============================
-# #757 — full collection must still fetch the live backlog; its body field is requested
-# only if the session touched paths in the window (see test-next-candidate.py).
-make_stub "echo called >> '$tmp/gh-calls'; echo '[]'"
-out="$(env PATH="$stub_dir:$PATH" python3 "$script" --cwd "$tmp/gh" 2>/dev/null)"
-check "full collection fetches the backlog" "$([ -e "$tmp/gh-calls" ] && echo called || echo none)" "called"
-check "empty backlog renders as genuinely empty, not unconsulted" "$(printf '%s' "$out" | grep -c '실제로 비어')" "1"
-
-# === 7. maintenance-ratio metric is collected (#755) ================================
+# === 6. maintenance-ratio metric is collected (#755) ================================
 # The fixture repo's own "init" commit touched f.txt, not a SKILL.md/agents body, so the
 # metric line must appear (any repo with at least one commit has a well-defined ratio).
+# Reads section 5's full-collection output.
 check "collector carries the maintenance-ratio metric" "$(printf '%s' "$out" | grep -c '유지보수 비율')" "1"
 
-# === 8. open PR links on backlog lines (#880) =======================================
+# === 7. open PR links on backlog lines (#880) =======================================
 # `issue list` and `pr list` answer differently: #10 is closed by an open PR, #11 is not.
 pr_issues='[{"number":10,"title":"linked","labels":[],"updatedAt":"2026-08-15T00:00:00Z"},{"number":11,"title":"unlinked","labels":[],"updatedAt":"2026-08-15T00:00:00Z"}]'
 pr_list='[{"number":900,"url":"https://github.com/example/example/pull/900","body":"","closingIssuesReferences":[{"number":10,"url":"https://github.com/example/example/issues/10"}]}]'

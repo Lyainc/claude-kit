@@ -40,7 +40,7 @@ python3 scripts/check-version-sync.py
 python3 scripts/check-codex-portability.py --self-test
 # #862: pointer/full fallback, version/eligibility/start-evidence gates and bounded completion
 # clauses are also checked by removal, weakening, wrapping and section-boundary mutations.
-# Expected: OK: all 42 Codex native-question self-test cases passed
+# Expected: OK: all 46 Codex native-question self-test cases passed
 python3 scripts/check-codex-portability.py
 # Expected: OK: Codex portability clean — 19 skills classified (19 supported, 0 unsupported)
 # drift 시 exit 1, manifest 누락 시 exit 3 = 릴리스 차단.
@@ -966,7 +966,7 @@ bash thinking-tools/scripts/test/test-session-start-welcome.sh
 # gh를 PATH에 스텁으로 깔아 네트워크 없이 검증한다. 수집 결과에는 데이터만 싣고 판정은 SKILL.md가 소유한다.
 bash thinking-tools/scripts/test/test-next-goal-hook.sh
 # #880: 열린 PR 연결 표시(`← PR #M 진행 중`)와 PR 조회 실패 시 `PR 연결 조회 못 함`(미확인) 줄을 핀한다.
-# Expected: OK: all 26 next-goal collector cases passed
+# Expected: OK: all 23 next-goal collector cases passed
 
 # next-candidate.py chain_depth()/top_areas() unit tests (#521) — the collector test above only
 # exercises these through single-commit e2e fixtures; this asserts the edges directly:

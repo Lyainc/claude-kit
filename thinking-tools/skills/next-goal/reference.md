@@ -1,8 +1,6 @@
 # next-goal — rationale, runtime limits and binding detail
 
-Use only the sections cited for the current decision. A direct handoff has no pick,
-display or candidate comparison. A recommendation or Seed decision uses Phase 1.
-The entrypoint owns routing and safeguards.
+Use only the sections cited for the current decision. `SKILL.md` owns routing and safeguards.
 
 ## Cohesion and value
 
@@ -19,7 +17,6 @@ migration's completion condition must expose each relevant layer. Reviewer scope
 caller so separate passes grade the same diff. Review round limits count attempts across calling
 methods; an infrastructure failure is not a reason to try a new agent until something agrees.
 
-
 ## Runtime limits
 
 - Claude `/goal`: 4,000 characters, requires Claude Code v2.1.139+. Confirm current support with
@@ -32,18 +29,6 @@ methods; an infrastructure failure is not a reason to try a new agent until some
   characters when unknown. Selection reads the full SKILL.md. See [official skills docs](https://learn.chatgpt.com/docs/build-skills).
 - A tool's output preview may truncate a read independently. Check its truncation marker and
   retrieve missing ranges; a clean listing-budget check cannot prove full invocation content.
-
-
-## Input contract detail
-
-Use a supplied comparison as data only while repository, scope and state remain valid.
-Refresh only affected facts after a change. A failed lookup is a gap, never an empty pool.
-Do not fetch comparison data for a direct handoff.
-
-When §Step detail calls for widening and no snapshot arrived, compare the open backlog once if a GitHub remote and authenticated `gh` are available:
-run `scripts/next-candidate.py --cwd <repo>` via Bash, resolved from this skill's installed
-plugin root. Never recursively explore other repositories to fill the pool. No remote or failed
-lookup: disclose the gap and rank only the known pool.
 
 ## Seed walk
 
@@ -116,11 +101,6 @@ content-based guess. For remaining eligible items check `measurable_via` against
 Unresolvable evidence stays unresolved. Historical closed evidence remains tied to its recorded
 commit and cannot be automatically recomputed into a new outcome.
 
-## Maintenance streak
-
-When available, a streak can help explain repeated maintenance. It measures file paths,
-not value. Never fetch it just for display or use it to block a pick.
-
 ## Step detail
 
 Step 0 addition: A Seed's eligible unmet `success_criteria[]` within current scope are such a group — they share the Seed's goal by
@@ -132,7 +112,8 @@ observation to its consumer and name the consequence of leaving it alone. A repr
 issue text or broken fixture alone does not establish impact. Record the check and result in
 `evidence` (or an alternative's `reason`). An affected user, real target or protection matters;
 unknown impact is `unverified`, zero affected targets or mere polish is `below-floor`.
-Keep the maintenance distinction in §Maintenance streak.
+A maintenance streak measures file paths, not value: never fetch it just for display or use it
+to block a pick.
 
 Step 2 — Decide whether the work needs another session **before** choosing the output form.
 Name the remaining design or investigation requiring several turns, the external action or
@@ -147,7 +128,9 @@ Step 3 — For open-ended recommendations, widen once if the user requests backl
 or no worthwhile local candidate remains. Stay within caller scope. Never replace a `here`
 with backlog work or widen solely because of chain depth. Rank eligible unmet
 in-scope Seed criteria first, then issues combining with shipped work, label and staleness.
-Apply both tests again. Never widen just to fill a slot, invent work or repeat the search.
+Apply both tests again. Reuse a supplied comparison only while repository, scope and state hold,
+refreshing just the affected facts. Without a GitHub remote or a working lookup, disclose the gap
+and rank only the known pool. Never widen just to fill a slot, invent work or repeat the search.
 
 With no pick, omit the start and goal. Keep the scoped `GOAL · 없음` ending: for `here`
 say no new session is needed. Do not ask for a decision or start work. Preserve missing handoff, bounded coverage and unverified impact even
@@ -316,7 +299,7 @@ Do not append the source's requirements or this skill's detailed procedures agai
 
 ## Seed-following condition
 
-**When the work follows a build-spec Seed** (identified by the Input contract's rule — named or
+**When the work follows a build-spec Seed** (named or
 referenced, never found by scanning): name the Seed's path inside the condition, and say
 to attach `thinking-tools/reference/seed-diff-grading.md`'s instruction to the requirement-gap review
 call. Name the approved active Seed and eligible item scope explicitly; withdrawn or historical
@@ -363,7 +346,6 @@ Each row answers a different question; never replace its meaning with an id rang
 Safe abbreviation removes repeated affiliation or healthy verbose provenance, preserving scope,
 requirement descriptions, actual traversal edges and abnormal diagnostics. This reading display
 never substitutes for the completion condition.
-
 
 A plain start prompt (§Output form) is its own plain fence before any goal.
 For a short pointer, place `/goal ` plus the paragraph in a separate plain three-backtick fence.

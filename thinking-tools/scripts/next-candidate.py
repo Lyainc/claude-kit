@@ -8,7 +8,7 @@ decays the further along it runs — the judgment was never bad, the comparison 
 
 So this prints what the ranking is missing, deterministically:
   1. chain depth — how many consecutive recent commits stayed in the same top-level area.
-     A number, not a vibe. Depth is the decay signal the routine had no way to see.
+     A number, not a vibe. Reported as data; depth alone never widens the pool.
   2. the open backlog, with labels and staleness.
   3. which open issues reference paths this session actually touched — the "combines with
      what just shipped" axis, where doing it now is cheaper because the context is hot.
@@ -34,7 +34,7 @@ import subprocess
 import sys
 import time
 
-DEPTH_ALARM = 3  # consecutive same-area commits at which the pool is presumed exhausted
+DEPTH_ALARM = 3  # consecutive same-area commits reported as a same-area run
 
 
 def run(cmd, cwd=None, timeout=12):
@@ -67,8 +67,8 @@ def chain_depth(cwd, n_commits):
     single thread across rules/ + policies/ + skills/ reports depth 1 for three commits of one
     piece of work.
 
-    So a low depth is never an all-clear. It is an *additional* trigger for widening the pool,
-    never a gate on the impact floor — the skill runs the floor test regardless, which is what
+    So a low depth is never an all-clear. It is reported data only: never a
+    reason by itself to widen the pool, never a gate on the impact floor — the skill runs the floor test regardless, which is what
     keeps this limitation from mattering.
     """
     raw = run(["git", "log", f"-{n_commits}", "--name-only", "--pretty=format:%x00%h %s"], cwd)
