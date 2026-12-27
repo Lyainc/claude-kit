@@ -82,10 +82,13 @@ NEXT_GOAL_SECTIONS = {
 NEXT_GOAL_SKILL_SECTIONS = {"handoff", "skill"}  # owned by SKILL.md; the rest by reference.md
 NEXT_GOAL_CONDITION_RULES = {
     "direct handoff routing": ("handoff", (
+        "For a task the user already chose",
         "go straight to Phase 2", "Skip ranking, backlog lookup, JSON and the pick display",
         "Seed work (even a missing path) and candidate switches use Phase 1",
     )),
     "direct handoff eligibility": ("handoff", (
+        "verify its state, PR links and relevant holds before proposing implementation",
+        "Follow linked Seeds through Phase 1", "Hold closed issues",
         "An open closing PR means held, failed lookup means unverified",
     )),
     "source-less fallback": ("skill", (
