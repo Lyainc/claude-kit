@@ -18,9 +18,9 @@ with it (the impact floor, when to re-pick, disclosing the pool) lives in SKILL.
 there. Shipping the same rule in both places is duplication, not inheritance.
 
 Read-only, stdlib only, never fails loudly: any missing piece is reported as a labelled blank
-section rather than an error, because this runs inside a hook and a crash there would break
-skill invocation for no safety gain. A lookup that *failed* never renders as an empty
-backlog — the two are different facts and the caller must be able to tell them apart.
+section rather than an error, so the skill can continue with available evidence. A lookup
+that *failed* never renders as an empty backlog — the two are different facts and the
+caller must be able to tell them apart.
 
 Standalone use: python3 scripts/next-candidate.py [--hours N] [--commits N] [--cwd PATH]
 """
@@ -163,8 +163,8 @@ def has_github_remote(cwd):
 # calling into it — CON-5 forbids a leaf script from depending on a harness one, so
 # the two stay separate code that happen to agree on where the cache lives.
 #
-# THIS SCRIPT WRITES THE CACHE BUT NEVER READS IT (#638). It is the LAST step of the
-# session-close chain, and the two steps before it create issues:
+# THIS SCRIPT WRITES THE CACHE BUT NEVER READS IT (#638). An explicit full lookup may
+# follow the issue-creating steps of session-close:
 #   1. retro dedup       — gh-issues-cache.sh get     (writes the cache)
 #   2. retro action      — gh issue create xN         (cache now stale)
 #   3. session-close ②   — gh issue create            (cache now stale)
@@ -174,8 +174,8 @@ def has_github_remote(cwd):
 # and only when the chain happens to run fast. Invalidating from the creating side
 # was the other candidate; it does not close this, because session-close lives in a
 # different repo (local-harness) and a thinking-tools-only install has no
-# feedback-loop hook to do the invalidating. One live `gh issue list` per next-goal
-# run is the whole cost of not being wrong.
+# feedback-loop hook to do the invalidating. Each requested full collection uses a live
+# `gh issue list` so its comparison set includes newly created issues.
 GH_CACHE_LIMIT = 300  # ponytail: open-issue cap; widen if a repo actually exceeds this.
 
 
@@ -368,8 +368,8 @@ def main():
         return 0
 
     paths = changed_paths(cwd, args.hours)
-    # Run the PR lookup alongside the issue lookup: back to back, their two 15s timeouts can
-    # outlast the hook's 20s budget and drop the whole payload, not just the PR marks.
+    # Run the PR lookup alongside the issue lookup to bound the latency of full collection;
+    # each lookup can take up to 15s.
     with concurrent.futures.ThreadPoolExecutor(1) as pool:
         pr_future = pool.submit(open_pr_links, cwd)
         issues, reason = open_issues(cwd, want_body=bool(paths))

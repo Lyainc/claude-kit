@@ -38,6 +38,7 @@ The mod only watches Bash output that the skills already produce:
   Lifecycle, closure outcome/reason, excluded items and review holds come from the same walk.
   Closed Seeds stay visible as history; an older cache without lifecycle is shown as unknown.
 - `next-goal-render.py` (its judgment JSON is read from the command's `<<'JSON'` heredoc):
+  direct non-Seed handoffs skip selection and do not update the pane. For selections it shows
   the rendered NEXT/FROM/SKIPPED/TRACE lines verbatim, the pick and the alternatives, each
   expandable. The pick explains why a new session is needed. A `here` alternative stays in the current session. A judgment whose `walk_id` is not the latest walk of its Seed carries a badge
   ("근거가 바뀐 이전 판단 — next-goal 재실행 필요"). A missing Seed handoff is shown as such, apart from

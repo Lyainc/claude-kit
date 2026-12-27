@@ -348,6 +348,13 @@ def check(root: Path) -> list[str]:
             errors.append("thinking-tools/next-goal: missing condition reference")
         else:
             errors.extend(check_next_goal_condition(text, condition_reference))
+        handoff = " ".join(_heading_section(text, "## Direct handoff").split())
+        if not all(rule in handoff for rule in (
+            "go straight to Phase 2", "Skip ranking, backlog lookup, JSON and the pick display",
+            "Seed work (even a missing path) and candidate switches use Phase 1",
+            "An open closing PR means held, failed lookup means unverified",
+        )):
+            errors.append("thinking-tools/next-goal: missing direct handoff or eligibility safeguards")
         if ("one plain `GOAL` paragraph" not in text or "a `/goal ` fence if the CLI offers `/goal`" not in text
                 or "one plain `START` paragraph" not in text
                 or "Do not load Claude runtime details in Codex." not in text

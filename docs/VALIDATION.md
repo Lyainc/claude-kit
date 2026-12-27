@@ -961,19 +961,14 @@ python3 thinking-tools/scripts/test/test-judge-rubric-anchors.py
 bash thinking-tools/scripts/test/test-session-start-welcome.sh
 # Expected: OK: all session-start-welcome cases passed
 
-# next-goal 후보 풀 훅 회귀 (#517) — 두 실패가 프로덕션에서 조용하다.
-# (1) matcher가 안 맞기 시작하는 것: 플러그인 스킬은 `plugin:skill`, 머신 스킬은 bare로
-#     도착한다. 이 훅은 bare 키로 된 머신 훅에서 이식됐고, #406이 그 키를 그대로 옮기면
-#     "영영 발화하지 않는다"고 기록했다 — 발화 안 하는 훅은 할 말 없는 훅과 구분되지 않는다.
-# (2) 백로그 조회 실패가 빈 백로그로 읽히는 것: "열린 이슈 0개"와 "조회 못 함"은 정반대
-#     판단으로 이어지는데 한 칸에 합치면 gh 부재가 정리된 백로그로 읽힌다(#443·#447 클래스).
-# gh를 PATH에 스텁으로 깔아 네트워크 없이 결정적으로 돈다. 페이로드가 판정문(임팩트 바닥 등)을
-# 싣지 않는지도 함께 핀 — 판정은 SKILL.md 소유고 양쪽에 두면 경계를 가로지른 중복이다.
+# next-goal 온디맨드 후보 풀 회귀 (#517) — 사전 수집 훅이 없고, --local-only는 gh 조회를
+# 하지 않으며 전체 수집은 최신 백로그를 조회한다. 조회 실패와 빈 백로그가 구분되어야 한다.
+# gh를 PATH에 스텁으로 깔아 네트워크 없이 검증한다. 수집 결과에는 데이터만 싣고 판정은 SKILL.md가 소유한다.
 bash thinking-tools/scripts/test/test-next-goal-hook.sh
 # #880: 열린 PR 연결 표시(`← PR #M 진행 중`)와 PR 조회 실패 시 `PR 연결 조회 못 함`(미확인) 줄을 핀한다.
-# Expected: OK: all 28 next-goal-hook cases passed
+# Expected: OK: all 26 next-goal collector cases passed
 
-# next-candidate.py chain_depth()/top_areas() unit tests (#521) — the hook test above only
+# next-candidate.py chain_depth()/top_areas() unit tests (#521) — the collector test above only
 # exercises these through single-commit e2e fixtures; this asserts the edges directly:
 # zero commits, a bare root file's `·`-prefixed area, and multi-area branching (including a
 # commit whose changed files span more than one area).
@@ -1043,7 +1038,6 @@ claude plugin test thinking-tools/mods/seed-board
 python3 scripts/test/test-shell-hook-syntax.py
 # Expected: OK: shell hook syntax and second-file regression passed
 bash -n thinking-tools/hooks/session-start-welcome.sh   # #117 first-run onboarding hint
-bash -n thinking-tools/hooks/next-goal-context.sh   # #517 candidate-pool injection
 bash -n feedback-loop/scripts/event-logger.sh
 bash -n feedback-loop/scripts/retro-telemetry.sh   # #294 retro stamp/emit helper
 bash -n scripts/rules-checklist-hook.sh   # #216 work-rules task-end reminder hook

@@ -18,8 +18,8 @@ adapters are tracked separately in [local-harness #23](https://github.com/Lyainc
 | doc-concretize | Authoring a new structured Markdown document | Existing-document inspection → doc-polish; substantive rewrite → ordinary editing |
 | doc-polish | Inspecting existing Markdown; optional nonsemantic --fix | Rewriting meaning/structure; design verdicts; code/configuration changes |
 | issue-raise | Authoring and filing one requested work issue | Spec discovery; retro's observed-waste issue workflow; filing without authority |
-| next-goal | Selecting worthwhile follow-up and authoring its completion condition | Session cleanup, retro, implementing the selected goal |
-| session-close (optional external skill) | Session reconciliation, authorized close/sweep; invokes next-goal | A next prompt alone → next-goal; automatically running retro/distill |
+| next-goal | Writing a requested handoff or selecting worthwhile follow-up and its completion condition | Session cleanup, retro, implementing the selected goal |
+| session-close (optional external skill) | Session reconciliation, authorized close/sweep. Invoke next-goal only on request | A next prompt alone → next-goal; automatically running retro/distill |
 | retro | Observed session waste → deduplicated improvement issue | Vault structural audit; generic issue drafting; placing policies |
 | distill | Reusable procedural technique proposal | Writing/placing the accepted rule → add-policy; declarative facts → vault-save |
 | add-policy | Placing an accepted rule in reminder/hook/skill; read-only review of the feedback memory queue | Rediscovering its value; knowledge storage; owning all instruction-file edits |
